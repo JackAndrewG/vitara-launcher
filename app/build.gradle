@@ -6,8 +6,8 @@ android {
         applicationId 'com.vitara.launcher'
         minSdk 26
         targetSdk 31
-        versionCode 23
-        versionName '3.4'
+        versionCode 24
+        versionName '3.5'
     }
     buildTypes {
         release { minifyEnabled false; signingConfig signingConfigs.debug }

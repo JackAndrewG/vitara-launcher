@@ -71,7 +71,7 @@ def quad(p, color, shade=True, out=None, bias=0.0, tag=None):
     if tag:
         markers.append((tag, p))
 
-def cylinder(cx, cy, cz, r, axis, w, color, seg=20, rim_color=None, rim_r=None, hub_r=None):
+def cylinder(cx, cy, cz, r, axis, w, color, seg=20, rim_color=None, rim_r=None, hub_r=None, bias=0.0):
     ring0, ring1 = [], []
     for i in range(seg):
         t = 2 * math.pi * i / seg
@@ -80,7 +80,11 @@ def cylinder(cx, cy, cz, r, axis, w, color, seg=20, rim_color=None, rim_r=None, 
             ring0.append((cx - w/2, cy + v, cz + u)); ring1.append((cx + w/2, cy + v, cz + u))
         else:
             ring0.append((cx + u, cy + v, cz - w/2)); ring1.append((cx + u, cy + v, cz + w/2))
+    n0 = len(faces)
     loft([ring0, ring1], color)
+    for i in range(n0, len(faces)):
+        f = faces[i]
+        faces[i] = (f[0], f[1], f[2], bias)
     if rim_color:
         for side, ring in ((-1, ring0), (1, ring1)):
             for rr, col in ((rim_r, rim_color), (hub_r, HUB)):
@@ -91,7 +95,7 @@ def cylinder(cx, cy, cz, r, axis, w, color, seg=20, rim_color=None, rim_r=None, 
                     off = side * (w/2 + 0.004 * (2 if col == HUB else 1))
                     pts.append((cx + off, cy + v, cz + u) if axis == 'x' else (cx + u, cy + v, cz + off))
                 o = (side, 0, 0) if axis == 'x' else (0, 0, side)
-                quad(pts, col, out=o, bias=0.5 if col == RIM else 0.6)
+                quad(pts, col, out=o, bias=bias + (0.5 if col == RIM else 0.6))
 
 # ---------- modelo (metros; x derecha, y arriba, z hacia el frente)
 W = 0.82          # media anchura carrocería
@@ -108,10 +112,14 @@ box(-W - 0.04, W + 0.04, 0.30, 0.52, ZR - 0.12, ZR + 0.25, (30, 31, 34))    # pa
 box(-W - 0.02, W + 0.02, 0.36, 0.52, ZF - 0.20, ZF + 0.10, TRIM)    # parachoques delantero
 for s in (-1, 1):
     box(s * W - 0.03 if s > 0 else -W - 0.03, s * W + 0.03 if s > 0 else -W + 0.03, 0.40, 0.50, ZR + 0.3, ZF - 0.3, TRIM)
-    # pasos de rueda
+    # pasos de rueda: hueco oscuro en arco con moldura negra alrededor
     for zc in (-1.05, 1.12):
-        x0, x1 = (W - 0.01, W + 0.06) if s > 0 else (-W - 0.06, -W + 0.01)
-        prism([(x0, 0.42), (x1, 0.42), (x1, 0.78), (x0, 0.78)], zc - 0.45, zc + 0.45, TRIM)
+        xs = s * (W + 0.004)
+        arc = lambda rr, a0, a1, n=14: [(zc + rr * math.cos(a0 + (a1 - a0) * i / n), 0.40 + rr * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+        well = [(zc - 0.42, 0.42)] + arc(0.42, math.pi, 0) + [(zc + 0.42, 0.42)]
+        quad([(xs, y, z) for z, y in well], (12, 12, 13), False, out=(s, 0, 0), bias=0.0)
+        ring = arc(0.50, math.pi, 0) + arc(0.42, 0, math.pi)
+        quad([(s * (W + 0.008), y, z) for z, y in ring], TRIM, True, out=(s, 0, 0), bias=0.02)
 # habitáculo: vidrio con techo blanco
 gz_r, gz_f_bot, gz_f_top = ZR + 0.02, 0.62, 0.05
 cab = [
@@ -205,7 +213,7 @@ for s in (-1, 1):
 # ruedas
 for s in (-1, 1):
     for zc in (-1.05, 1.12):
-        cylinder(s * 0.72, 0.34, zc, 0.34, 'x', 0.24, TIRE, 22, RIM, 0.20, 0.06)
+        cylinder(s * 0.72, 0.34, zc, 0.34, 'x', 0.24, TIRE, 22, RIM, 0.20, 0.06, bias=0.12)
 
 # ---------- render
 def render(yaw_deg, size=(600, 480), ss=3, pitch=15, dist=7.2, fov=28, target_y=0.85):
