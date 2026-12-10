@@ -29,7 +29,7 @@ import java.util.Random;
 /**
  * El Vitara en 3D. Se dibuja con cuadros ya renderizados (assets/car/vNNN.webp, uno cada 2° entre 338° y 22°;
  * los genera tools/render_vitara.py), así que no hace falta 3D en vivo.
- *  - Inicio: el carro visto recto desde atrás; antes de un giro rota 22° (338° a la derecha, 22° a la izquierda). Antes de un giro del GPS rota para mostrar
+ *  - Inicio: el carro visto recto desde atrás; antes de un giro rota 22° (338° a la izquierda, 22° a la derecha). Antes de un giro del GPS rota para mostrar
  *    el costado y parpadea la direccional de ese lado.
  *  - Velocidad > 0: la carretera avanza y aparecen estelas de viento. Detenido: luces de freno.
  *  - Música sonando: notas musicales que salen del carro.
@@ -39,8 +39,8 @@ public class CarView extends View {
     private static final float TURN_ANGLE = 22f;
 
     private static final class Light { boolean red; int side; float x, y, w, h, facing; float[][] polys; }
-    private static final class Frame { float[] bbox = new float[4]; final List<Light> lights = new ArrayList<>(); }
-    private static final class Streak { float x, y, len, v, a; boolean left; }
+    private static final class Frame { float[] bbox = new float[4]; float[] vp; final List<Light> lights = new ArrayList<>(); }
+    private static final class Streak { float x, y, len, v, a, ux, uy; boolean left; }
     private static final class Note { float x, y, vx, life; String ch; }
 
     private int step = 5, frameW = 600, frameH = 480;
@@ -91,7 +91,7 @@ public class CarView extends View {
     /** -1 izquierda, 0 recto, 1 derecha. Gira el carro para que se vea el costado. */
     public void setTurn(int t) {
         turn = t;
-        target = BASE_ANGLE + (t > 0 ? -TURN_ANGLE : t < 0 ? TURN_ANGLE : 0);
+        target = BASE_ANGLE + (t < 0 ? -TURN_ANGLE : t > 0 ? TURN_ANGLE : 0);   // izquierda → 338°, derecha → 22°
     }
 
     // ---------------------------------------------------------------- cuadros
@@ -112,6 +112,8 @@ public class CarView extends View {
                 Frame f = new Frame();
                 JSONArray b = o.getJSONArray("bbox");
                 for (int i = 0; i < 4; i++) f.bbox[i] = (float) b.getDouble(i);
+                JSONArray vpj = o.optJSONArray("vp");
+                if (vpj != null) f.vp = new float[]{(float) vpj.getDouble(0), (float) vpj.getDouble(1)};
                 JSONArray ls = o.getJSONArray("lights");
                 for (int i = 0; i < ls.length(); i++) {
                     JSONObject l = ls.getJSONObject(i);
@@ -264,18 +266,23 @@ public class CarView extends View {
             st.len = vh * (0.06f + rnd.nextFloat() * 0.1f);
             st.v = vh * (0.5f + v * 0.012f);
             st.a = 1f;
+            // dirección: desde el punto de fuga del eje del carro, así siguen la inclinación del carro
+            float vpx = f != null && f.vp != null ? ox + f.vp[0] * s : vw / 2f;
+            float vpy = f != null && f.vp != null ? oy + f.vp[1] * s : vh * 0.02f;
+            float dx0 = st.x - vpx, dy0 = st.y - vpy, dl = (float) Math.hypot(dx0, dy0);
+            if (dl < 1f) { dx0 = 0; dy0 = 1; dl = 1; }
+            st.ux = dx0 / dl; st.uy = dy0 / dl;
             streaks.add(st);
         }
         line.setStrokeWidth(Math.max(2f, vh / 120f));
         for (Iterator<Streak> it = streaks.iterator(); it.hasNext(); ) {
             Streak st = it.next();
-            st.y += st.v * dt;
-            st.x += (st.left ? -1 : 1) * st.v * dt * 0.18f;
+            st.x += st.ux * st.v * dt;
+            st.y += st.uy * st.v * dt;
             st.a -= dt * 1.1f;
             if (st.a <= 0 || st.y > vh) { it.remove(); continue; }
             line.setColor(color(st.a * 0.55f));
-            float dx = (st.left ? -1 : 1) * st.len * 0.18f;
-            c.drawLine(st.x, st.y, st.x + dx, st.y + st.len, line);
+            c.drawLine(st.x, st.y, st.x + st.ux * st.len, st.y + st.uy * st.len, line);
         }
 
         // el carro

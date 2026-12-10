@@ -512,6 +512,9 @@ def render(yaw_deg, size=(600, 480), ss=3, pitch=15, dist=7.2, fov=28, target_y=
                       'facing': round(max(f for _, f in items), 2),
                       'polys': [[round(v, 1) for q in pts for v in q] for pts, _ in items]})
     render.marks = marks
+    # punto de fuga del eje del carro (hacia adelante, a la altura del suelo): las estelas salen de ahí
+    vx, vy = proj((0.0, 0.4, 1e5))[:2]
+    render.vp = [round(vx / ss, 1), round(vy / ss, 1)]
     return img.resize(size, Image.LANCZOS)
 
 def export_assets(out, step=2, angles=tuple(range(338, 360, 2)) + tuple(range(0, 23, 2))):
@@ -523,7 +526,7 @@ def export_assets(out, step=2, angles=tuple(range(338, 360, 2)) + tuple(range(0,
         im = render(a)
         im.save(os.path.join(out, f'v{a:03d}.webp'), 'WEBP', lossless=True, quality=100, method=6)
         alpha = im.getchannel('A').point(lambda v: 255 if v > 200 else 0)
-        meta['frames'][str(a)] = {'bbox': list(alpha.getbbox()), 'lights': render.marks}
+        meta['frames'][str(a)] = {'bbox': list(alpha.getbbox()), 'lights': render.marks, 'vp': render.vp}
     with open(os.path.join(out, 'meta.json'), 'w') as f:
         json.dump(meta, f, separators=(',', ':'))
 
