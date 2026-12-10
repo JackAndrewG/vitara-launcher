@@ -1,20 +1,22 @@
 # Vitara Launcher
 
-Launcher (pantalla de inicio) para radios Android de carro, hecho para un **Suzuki Vitara de 3 puertas**. Muestra un Vitara animado, la música que suena, la ruta del GPS y una barra de accesos rápidos, todo optimizado para pantallas de 1024×600.
+Launcher (pantalla de inicio) para radios Android de carro, hecho para un **Suzuki Vitara de 3 puertas**. El protagonista es un Vitara en 3D; alrededor van la música, la ruta del GPS y una barra de accesos rápidos, todo optimizado para pantallas de 1024×600.
 
 ![Vitara Launcher](docs/captura.png)
 
 ## Qué hace
 
-- **Vitara animado:** las ruedas y la carretera se mueven con la velocidad del GPS, salen estelas de viento al avanzar, notas musicales cuando hay música, se inclina y enciende el direccional antes de un giro, y prende las luces de freno cuando está detenido.
-- **Tarjeta de música** con título, artista, barras de audio sobre la barra de progreso y botones grandes (⏮ ⏯ ⏭) con animación y un clic distinto por botón.
+- **Vitara en 3D:** visto desde atrás. Antes de un giro del GPS rota para mostrar el costado y parpadea la direccional de ese lado. La carretera avanza con la velocidad, salen estelas de viento, notas musicales cuando hay música y se encienden las luces de freno cuando está detenido.
+- **Vista 360:** desliza hacia la derecha desde el inicio para ver el carro completo y girarlo con el dedo, o con los botones Frente, Lado, Atrás y Tres cuartos.
+- **Franja de música** abajo, con los botones (⏮ ⏯ ⏭) a la izquierda, del lado del conductor: título, artista, barras de audio y progreso. Cada botón tiene su animación y su clic.
   - **Bluetooth** y cualquier app con sesión multimedia (Spotify, YouTube Music…).
   - **Música local** del radio: canción, estado y progreso reales, y control completo.
   - **Radio FM** del radio: frecuencia en vivo, emisora anterior/siguiente, apagar y encender.
   - Manda la fuente que empezó a sonar más recientemente.
-- **Tarjeta de ruta** (OsmAnd, Google Maps, Waze…): distancia a la maniobra, flecha del giro, instrucción corta con la calle abreviada (Avenida → Av.), tiempo restante y distancia total.
+- **Ruta alrededor del carro** (OsmAnd, Google Maps, Waze…): la maniobra arriba a la derecha, el tiempo restante a la izquierda y la distancia total a la derecha. Solo aparece con una ruta activa, y el acceso de Mapas muestra un punto verde.
 - **Barra lateral** a la derecha: Radio, Música, Teléfono, Mapas, CarPlay y todas las apps. Mantén presionado un botón para elegir qué app abre.
 - **Página de apps** deslizando hacia la izquierda.
+- **Modelo 3D propio:** `tools/render_vitara.py` arma el Vitara low-poly por código y genera las 72 vistas (una cada 5°) que usa la app: `python3 tools/render_vitara.py app/src/main/assets/car --assets` (requiere Pillow).
 - **Pantalla completa**: la barra del sistema solo aparece con el gesto.
 - **Se recupera al despertar** el radio después de apagar el carro (GPS, avisos y música).
 
@@ -35,7 +37,7 @@ En otros radios funciona como launcher normal. Los controles de Música local y 
 1. Descarga el APK más reciente (`VitaraLauncher-X.Y.apk`) de la sección [Releases](../../releases) y cópialo a una memoria USB.
 2. En el radio, abre el archivo con el administrador de archivos e instálalo. Permite instalar apps de origen desconocido si lo pide.
 3. Presiona **Inicio** y elige **Vitara Launcher** → **Siempre**.
-4. Toca la tarjeta de ruta y activa el **acceso a notificaciones** para Vitara Launcher. Sin esto no se ve la música ni la ruta.
+4. Toca **Activar** (arriba a la derecha) y activa el **acceso a notificaciones** para Vitara Launcher. Sin esto no se ve la música ni la ruta.
 5. Permite la **ubicación** para la velocidad.
 
 Para volver al launcher original: Ajustes → Apps → Apps predeterminadas → App de inicio.

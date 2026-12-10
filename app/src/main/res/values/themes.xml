@@ -16,4 +16,21 @@
         <item name="android:textColor">#C8C8C8</item><item name="android:textSize">14dp</item>
         <item name="android:drawablePadding">4dp</item><item name="android:clickable">true</item><item name="android:focusable">true</item>
     </style>
+    <style name="Pill">
+        <item name="android:layout_width">wrap_content</item><item name="android:layout_height">48dp</item>
+        <item name="android:layout_marginStart">6dp</item><item name="android:layout_marginEnd">6dp</item>
+        <item name="android:paddingLeft">22dp</item><item name="android:paddingRight">22dp</item>
+        <item name="android:gravity">center</item><item name="android:background">@drawable/bg_pill</item>
+        <item name="android:textColor">#C8C8C8</item><item name="android:textSize">15dp</item>
+        <item name="android:clickable">true</item><item name="android:focusable">true</item>
+    </style>
+    <style name="RouteChip">
+        <item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/bg_chip</item><item name="android:gravity">center_vertical</item>
+        <item name="android:paddingLeft">14dp</item><item name="android:paddingRight">18dp</item>
+        <item name="android:paddingTop">8dp</item><item name="android:paddingBottom">8dp</item>
+        <item name="android:drawablePadding">8dp</item><item name="android:fontFamily">@font/rajdhani_bold</item>
+        <item name="android:textColor">#F2F2F2</item><item name="android:textSize">26dp</item>
+        <item name="android:visibility">gone</item>
+    </style>
 </resources>

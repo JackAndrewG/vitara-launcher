@@ -59,8 +59,12 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
 
-    private View pager, pageHome, pageApps;
-    private boolean onApps;
+    private View pager, pageCar, pageHome, pageApps;
+    /** -1 = vista 360 del carro, 0 = inicio, 1 = todas las apps. */
+    private int page;
+    private boolean touchOnCar;
+    private CarView car360;
+    private TextView carAngle;
     private View content;
     private float downX, downY;
     private boolean swiping;
@@ -68,6 +72,9 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
 
     private TextView mediaLabel, speed, song, artist, routeLabel, routeTitle, routeText, routeSub, routeEta, routeDist;
     private ImageView routeIcon;
+    private View routeCard;
+    private TextView railMaps;
+    private Boolean mapsDot;
     private ProgressBar progress;
     private CarView car;
     private EqBars eq;
@@ -102,7 +109,11 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         sessions = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
 
         pager = findViewById(R.id.pager);
+        pageCar = findViewById(R.id.pageCar);
         pageHome = findViewById(R.id.pageHome);
+        car360 = findViewById(R.id.car360);
+        carAngle = findViewById(R.id.carAngle);
+        setupCar360();
         pageApps = findViewById(R.id.pageApps);
         speed = findViewById(R.id.speed);
         // Menú oculto de depuración: mantener presionada la velocidad.
@@ -121,6 +132,8 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         routeEta = findViewById(R.id.routeEta);
         routeDist = findViewById(R.id.routeDist);
         routeIcon = findViewById(R.id.routeIcon);
+        routeCard = findViewById(R.id.routeCard);
+        railMaps = findViewById(R.id.railMaps);
         grid = findViewById(R.id.grid);
 
         setupRail(R.id.railRadio, SLOT_RADIO);
@@ -128,7 +141,7 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         setupRail(R.id.railPhone, SLOT_PHONE);
         setupRail(R.id.railMaps, SLOT_MAPS);
         setupRail(R.id.railCarplay, SLOT_CARPLAY);
-        findViewById(R.id.railApps).setOnClickListener(v -> showApps(!onApps));
+        findViewById(R.id.railApps).setOnClickListener(v -> showPage(page == 1 ? 0 : 1));
 
         findViewById(R.id.mediaCard).setOnClickListener(v -> openMediaApp());
         findViewById(R.id.mediaCard).setOnLongClickListener(v -> { showDiagnostics(); return true; });
@@ -169,9 +182,8 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         slop = ViewConfiguration.get(this).getScaledTouchSlop();
         pager.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             int w = r - l;
-            if (w == 0 || pageHome.animate() == null) return;
-            pageHome.setTranslationX(onApps ? -w : 0);
-            pageApps.setTranslationX(onApps ? 0 : w);
+            if (w == 0) return;
+            placePages(-page * w);
         });
 
         IntentFilter f = new IntentFilter();
@@ -247,12 +259,12 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        showApps(false); // Botón Inicio: siempre vuelve a la primera pantalla.
+        showPage(0); // Botón Inicio: siempre vuelve a la pantalla de inicio.
     }
 
     @Override
     public void onBackPressed() {
-        if (onApps) showApps(false);
+        if (page != 0) showPage(0);
     }
 
     @Override
@@ -266,22 +278,23 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
                 downX = ev.getRawX();
                 downY = ev.getRawY();
                 swiping = false;
+                // En la vista 360 el dedo sobre el carro lo gira; para volver se desliza fuera de él.
+                touchOnCar = page == -1 && inside(car360, ev.getRawX(), ev.getRawY(), scale);
                 break;
             case MotionEvent.ACTION_MOVE: {
                 float dx = (ev.getRawX() - downX) / scale, dy = (ev.getRawY() - downY) / scale;
-                if (!swiping && Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+                if (!swiping && !touchOnCar && Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
                     swiping = true;
                     MotionEvent cancel = MotionEvent.obtain(ev);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
                     super.dispatchTouchEvent(cancel);
                     cancel.recycle();
+                    pageCar.animate().cancel();
                     pageHome.animate().cancel();
                     pageApps.animate().cancel();
                 }
                 if (swiping) {
-                    float t = Math.max(-w, Math.min(0, (onApps ? -w : 0) + dx));
-                    pageHome.setTranslationX(t);
-                    pageApps.setTranslationX(t + w);
+                    placePages(Math.max(-w, Math.min(w, -page * w + dx)));
                     return true;
                 }
                 break;
@@ -291,8 +304,10 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
                 if (swiping) {
                     swiping = false;
                     float dx = (ev.getRawX() - downX) / scale;
-                    boolean apps = onApps ? dx < w * 0.2f : dx < -w * 0.2f;
-                    showApps(apps);
+                    int to = page;
+                    if (dx < -w * 0.2f) to = Math.min(1, page + 1);
+                    else if (dx > w * 0.2f) to = Math.max(-1, page - 1);
+                    showPage(to);
                     return true;
                 }
                 break;
@@ -307,12 +322,49 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
 
     // ---------------------------------------------------------------- páginas
 
-    private void showApps(boolean show) {
-        onApps = show;
+    /** Coloca las tres páginas; offset = desplazamiento de la página de inicio. */
+    private void placePages(float offset) {
         float w = pager.getWidth();
-        pageHome.animate().translationX(show ? -w : 0).setDuration(220).start();
-        pageApps.animate().translationX(show ? 0 : w).setDuration(220).start();
-        if (show) grid.setSelection(0);
+        pageCar.setTranslationX(offset - w);
+        pageHome.setTranslationX(offset);
+        pageApps.setTranslationX(offset + w);
+    }
+
+    private void showPage(int p) {
+        page = p;
+        float w = pager.getWidth(), off = -p * w;
+        pageCar.animate().translationX(off - w).setDuration(220).start();
+        pageHome.animate().translationX(off).setDuration(220).start();
+        pageApps.animate().translationX(off + w).setDuration(220).start();
+        if (p == 1) grid.setSelection(0);
+        if (p == -1) car360.rotateTo(CarView.BASE_ANGLE);
+    }
+
+    private static boolean inside(View v, float rawX, float rawY, float scale) {
+        int[] o = new int[2];
+        v.getLocationOnScreen(o);
+        return rawX >= o[0] && rawX <= o[0] + v.getWidth() * scale && rawY >= o[1] && rawY <= o[1] + v.getHeight() * scale;
+    }
+
+    // ---------------------------------------------------------------- vista 360
+
+    private void setupCar360() {
+        car360.setInteractive(true);
+        int[] ids = {R.id.viewFront, R.id.viewSide, R.id.viewRear, R.id.viewQuarter};
+        float[] angles = {180f, 90f, 0f, 40f};
+        for (int i = 0; i < ids.length; i++) {
+            float a = angles[i];
+            findViewById(ids[i]).setOnClickListener(v -> { clickSound(0f); car360.rotateTo(a); });
+        }
+        car360.setOnAngleChanged(() -> {
+            float a = car360.getAngle();
+            carAngle.setText(Math.round(a / 5f) * 5 % 360 + "°");
+            for (int i = 0; i < ids.length; i++) {
+                float d = Math.abs(((a - angles[i]) % 360 + 540) % 360 - 180);
+                findViewById(ids[i]).setSelected(d < 3f);
+                ((TextView) findViewById(ids[i])).setTextColor(d < 3f ? 0xFF121314 : 0xFFC8C8C8);
+            }
+        });
     }
 
     // ---------------------------------------------------------------- velocidad (GPS)
@@ -1157,34 +1209,44 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
     @Override
     public void onNavChanged() {
         updateMedia();
+        setMapsDot(listenerEnabled() && CarState.navActive);
         if (!listenerEnabled()) {
             car.setTurn(0);
+            routeCard.setVisibility(View.VISIBLE);
             routeIcon.setScaleX(1f);
-            routeLabel.setText("Ruta y música");
+            routeIcon.setImageResource(R.drawable.ic_nav);
             routeTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 30);
             routeTitle.setText("Activar");
-            routeText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 19);
-            routeText.setText("Toca aquí y permite a Vitara Launcher leer avisos");
+            routeText.setText("Permite leer avisos para ver la música y la ruta");
             routeSub.setText("");
             routeEta.setVisibility(View.GONE);
             routeDist.setVisibility(View.GONE);
-            routeIcon.setImageResource(R.drawable.ic_nav);
         } else if (CarState.navActive) {
-            routeLabel.setText("Ruta activa");
+            routeCard.setVisibility(View.VISIBLE);
             showRoute(CarState.navTitle, CarState.navText, CarState.navSub);
         } else {
             car.setTurn(0);
-            routeIcon.setScaleX(1f);
-            routeLabel.setText("Navegación");
-            routeTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 30);
-            routeTitle.setText("¿A dónde vamos?");
-            routeText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 19);
-            routeText.setText("Toca para abrir el mapa");
-            routeSub.setText("");
+            routeCard.setVisibility(View.GONE);
             routeEta.setVisibility(View.GONE);
             routeDist.setVisibility(View.GONE);
-            routeIcon.setImageResource(R.drawable.ic_nav);
         }
+    }
+
+    /** Punto verde sobre el acceso de Mapas mientras hay una ruta activa. */
+    private void setMapsDot(boolean on) {
+        if (mapsDot != null && mapsDot == on) return;
+        mapsDot = on;
+        Drawable icon = getDrawable(R.drawable.ic_maps);
+        if (on) {
+            Drawable dot = getDrawable(R.drawable.dot_maps);
+            android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{icon, dot});
+            int w = icon.getIntrinsicWidth(), h = icon.getIntrinsicHeight();
+            int d = dot.getIntrinsicWidth();
+            ld.setLayerInset(1, w - d + d / 3, -d / 3, -d / 3, h - d + d / 3);
+            icon = ld;
+        }
+        icon.setBounds(0, 0, icon.getIntrinsicWidth(), icon.getIntrinsicHeight());
+        railMaps.setCompoundDrawables(null, icon, null, null);
     }
 
     private static final java.util.regex.Pattern TIME = java.util.regex.Pattern.compile("\\b(\\d{1,2}:\\d{2})\\b");
@@ -1235,9 +1297,8 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         // Si el título es la maniobra y no la distancia (Google Maps/Waze lo hacen al revés), lo intercambiamos.
         if (!DIST.matcher(title).lookingAt() && DIST.matcher(instr).lookingAt()) { String t = title; title = instr; instr = t; }
 
-        routeTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, title.length() > 12 ? 32 : 50);
+        routeTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, title.length() > 12 ? 26 : 40);
         routeTitle.setText(title);
-        routeText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 26);
         routeText.setText(shortInstruction(instr));
 
         java.util.regex.Matcher tm = ETA.matcher(extra), dm = DIST.matcher(extra);

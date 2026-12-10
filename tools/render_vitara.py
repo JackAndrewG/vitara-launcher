@@ -27,7 +27,8 @@ def sub(a, b): return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
 def cross(a, b): return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
 def dot(a, b): return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 
-faces = []  # (points, color, shade)
+faces = []  # (points, color, shade, bias)
+markers = []  # (tag, points): luces que el launcher ilumina encima
 
 def part(polys, color, shade=True, center=None):
     pts = [p for poly in polys for p in poly]
@@ -60,13 +61,15 @@ def loft(rings, color):
 def box(x0, x1, y0, y1, z0, z1, color):
     prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, color)
 
-def quad(p, color, shade=True, out=None, bias=0.0):
+def quad(p, color, shade=True, out=None, bias=0.0, tag=None):
     """Flat decal; `out` = outward direction used to fix the winding."""
     if out is not None:
         n = cross(sub(p[1], p[0]), sub(p[2], p[0]))
         if dot(n, out) < 0:
             p = p[::-1]
     faces.append((p, color, shade, bias))
+    if tag:
+        markers.append((tag, p))
 
 def cylinder(cx, cy, cz, r, axis, w, color, seg=20, rim_color=None, rim_r=None, hub_r=None):
     ring0, ring1 = [], []
@@ -134,8 +137,8 @@ for x0, x1, y0, y1 in ((-W + 0.02, W - 0.02, 1.02, 1.12), (-W + 0.02, -W + 0.14,
 zl = ZR - 0.006
 for s in (-1, 1):
     xa, xb = s * (W - 0.20), s * (W - 0.09)
-    quad([(xa, 0.62, zl), (xb, 0.62, zl), (xb, 0.84, zl), (xa, 0.84, zl)], RED, False, out=(0, 0, -1), bias=0.8)
-    quad([(xa, 0.84, zl), (xb, 0.84, zl), (xb, 0.98, zl), (xa, 0.98, zl)], AMBER, False, out=(0, 0, -1), bias=0.8)
+    quad([(xa, 0.62, zl), (xb, 0.62, zl), (xb, 0.84, zl), (xa, 0.84, zl)], RED, False, out=(0, 0, -1), bias=0.8, tag=('red', s))
+    quad([(xa, 0.84, zl), (xb, 0.84, zl), (xb, 0.98, zl), (xa, 0.98, zl)], AMBER, False, out=(0, 0, -1), bias=0.8, tag=('amber', s))
 # placa
 quad([(-0.18, 0.40, zl - 0.10), (0.18, 0.40, zl - 0.10), (0.18, 0.50, zl - 0.10), (-0.18, 0.50, zl - 0.10)], PLATE, False, out=(0, 0, -1), bias=0.3)
 # llanta de repuesto
@@ -205,9 +208,35 @@ def render(yaw_deg, size=(600, 480), ss=3, pitch=11, dist=7.2, fov=28, target_y=
     items.sort(key=lambda t: -t[0])
     for _, pts, col in items:
         dr.polygon(pts, fill=col)
+    marks = []
+    for (kind, side), poly in markers:
+        n = norm(cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])))
+        fc = tuple(sum(p[i] for p in poly) / len(poly) for i in range(3))
+        facing = dot(norm(sub(cam, fc)), n)
+        pts = [proj(p) for p in poly]
+        xs, ys = [q[0] / ss for q in pts], [q[1] / ss for q in pts]
+        marks.append({'kind': kind, 'side': side, 'x': round(sum(xs) / 4, 1), 'y': round(sum(ys) / 4, 1),
+                      'w': round(max(xs) - min(xs), 1), 'h': round(max(ys) - min(ys), 1), 'facing': round(facing, 2)})
+    render.marks = marks
     return img.resize(size, Image.LANCZOS)
 
+def export_assets(out, step=5):
+    """Cuadros WebP + meta.json para app/src/main/assets/car."""
+    import json
+    os.makedirs(out, exist_ok=True)
+    meta = {'step': step, 'w': 600, 'h': 480, 'frames': {}}
+    for a in range(0, 360, step):
+        im = render(a)
+        im.save(os.path.join(out, f'v{a:03d}.webp'), 'WEBP', lossless=True, quality=100, method=6)
+        alpha = im.getchannel('A').point(lambda v: 255 if v > 200 else 0)
+        meta['frames'][str(a)] = {'bbox': list(alpha.getbbox()), 'lights': render.marks}
+    with open(os.path.join(out, 'meta.json'), 'w') as f:
+        json.dump(meta, f, separators=(',', ':'))
+
 if __name__ == '__main__':
+    if '--assets' in sys.argv:
+        export_assets(sys.argv[1])
+        sys.exit(0)
     out = sys.argv[1] if len(sys.argv) > 1 else 'frames'
     os.makedirs(out, exist_ok=True)
     angles = list(range(0, 360, 10))
