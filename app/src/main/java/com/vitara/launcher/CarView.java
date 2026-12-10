@@ -27,18 +27,18 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * El Vitara en 3D. Se dibuja con cuadros ya renderizados (assets/car/vNNN.webp, uno cada 5°;
+ * El Vitara en 3D. Se dibuja con cuadros ya renderizados (assets/car/vNNN.webp, uno cada 2° entre 338° y 22°;
  * los genera tools/render_vitara.py), así que no hace falta 3D en vivo.
- *  - Inicio: el carro visto recto desde atrás; antes de un giro rota 10° (350° o 10°). Antes de un giro del GPS rota para mostrar
+ *  - Inicio: el carro visto recto desde atrás; antes de un giro rota 22° (338° a la derecha, 22° a la izquierda). Antes de un giro del GPS rota para mostrar
  *    el costado y parpadea la direccional de ese lado.
  *  - Velocidad > 0: la carretera avanza y aparecen estelas de viento. Detenido: luces de freno.
  *  - Música sonando: notas musicales que salen del carro.
  */
 public class CarView extends View {
     public static final float BASE_ANGLE = 0f;
-    private static final float TURN_ANGLE = 10f;
+    private static final float TURN_ANGLE = 22f;
 
-    private static final class Light { boolean red; int side; float x, y, w, h, facing; }
+    private static final class Light { boolean red; int side; float x, y, w, h, facing; float[][] polys; }
     private static final class Frame { float[] bbox = new float[4]; final List<Light> lights = new ArrayList<>(); }
     private static final class Streak { float x, y, len, v, a; boolean left; }
     private static final class Note { float x, y, vx, life; String ch; }
@@ -121,6 +121,15 @@ public class CarView extends View {
                     li.x = (float) l.getDouble("x"); li.y = (float) l.getDouble("y");
                     li.w = (float) l.getDouble("w"); li.h = (float) l.getDouble("h");
                     li.facing = (float) l.getDouble("facing");
+                    JSONArray ps = l.optJSONArray("polys");
+                    if (ps != null) {
+                        li.polys = new float[ps.length()][];
+                        for (int j = 0; j < ps.length(); j++) {
+                            JSONArray q = ps.getJSONArray(j);
+                            li.polys[j] = new float[q.length()];
+                            for (int u = 0; u < q.length(); u++) li.polys[j][u] = (float) q.getDouble(u);
+                        }
+                    }
                     f.lights.add(li);
                 }
                 meta.put(Integer.parseInt(k), f);
@@ -162,6 +171,26 @@ public class CarView extends View {
                 Bitmap b = decode(n);
                 if (b != null) cache.put(n, b);
             });
+        }
+    }
+
+    private final android.graphics.Path lampPath = new android.graphics.Path();
+
+    /** Pinta la luz encendida con su forma real (tramo trasero + esquina); si no hay polígonos, un rectángulo. */
+    private void drawLamp(Canvas c, Light l, float ox, float oy, float s, float x, float y, float w, float h) {
+        if (l.polys == null || l.polys.length == 0) {
+            r.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2);
+            c.drawRect(r, fill);
+            return;
+        }
+        for (float[] p : l.polys) {
+            lampPath.rewind();
+            for (int i = 0; i + 1 < p.length; i += 2) {
+                float px = ox + p[i] * s, py = oy + p[i + 1] * s;
+                if (i == 0) lampPath.moveTo(px, py); else lampPath.lineTo(px, py);
+            }
+            lampPath.close();
+            c.drawPath(lampPath, fill);
         }
     }
 
@@ -265,13 +294,11 @@ public class CarView extends View {
                 if (l.red && brake) {
                     glow(c, x, y, h * 1.4f, 0xFFFF2A2A);
                     fill.setColor(0xFFFF5A5A);
-                    r.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2);
-                    c.drawRect(r, fill);
+                    drawLamp(c, l, ox, oy, s, x, y, w, h);
                 } else if (!l.red && blink && l.side == turn) {
                     glow(c, x, y, h * 1.8f, 0xFFFFA000);
                     fill.setColor(0xFFFFC23A);
-                    r.set(x - w / 2, y - h / 2, x + w / 2, y + h / 2);
-                    c.drawRect(r, fill);
+                    drawLamp(c, l, ox, oy, s, x, y, w, h);
                 }
             }
         }
