@@ -32,7 +32,7 @@ En otros radios funciona como launcher normal. Los controles de Música local y 
 
 ## Instalación
 
-1. Descarga `VitaraLauncher.apk` de la sección [Releases](../../releases) y cópialo a una memoria USB.
+1. Descarga el APK más reciente (`VitaraLauncher-X.Y.apk`) de la sección [Releases](../../releases) y cópialo a una memoria USB.
 2. En el radio, abre el archivo con el administrador de archivos e instálalo. Permite instalar apps de origen desconocido si lo pide.
 3. Presiona **Inicio** y elige **Vitara Launcher** → **Siempre**.
 4. Toca la tarjeta de ruta y activa el **acceso a notificaciones** para Vitara Launcher. Sin esto no se ve la música ni la ruta.
