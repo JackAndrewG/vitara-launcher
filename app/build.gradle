@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.vitara.launcher'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.vitara.launcher'
+        minSdk 26
+        targetSdk 31
+        versionCode 18
+        versionName '2.7'
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.debug }
+    }
+    lint { checkReleaseBuilds false; abortOnError false }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
