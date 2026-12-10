@@ -120,13 +120,13 @@ for s in (-1, 1):
         quad([(xs, y, z) for z, y in well], (12, 12, 13), False, out=(s, 0, 0), bias=0.0)
         ring = arc(0.50, math.pi, 0) + arc(0.42, 0, math.pi)
         quad([(s * (W + 0.008), y, z) for z, y in ring], TRIM, True, out=(s, 0, 0), bias=0.02)
-# habitáculo: vidrio con techo blanco
+# habitáculo blanco; los vidrios van encima como paneles oscuros
 gz_r, gz_f_bot, gz_f_top = ZR + 0.02, 0.62, 0.05
 cab = [
     [(-W + 0.02, 1.02, gz_r), (W - 0.02, 1.02, gz_r), (W - 0.02, 1.02, gz_f_bot), (-W + 0.02, 1.02, gz_f_bot)],
     [(-W + 0.08, 1.58, gz_r + 0.04), (W - 0.08, 1.58, gz_r + 0.04), (W - 0.08, 1.58, gz_f_top), (-W + 0.08, 1.58, gz_f_top)],
 ]
-loft(cab, GLASS)
+loft(cab, WHITE)
 # techo
 box(-W + 0.06, W - 0.06, 1.58, 1.64, gz_r + 0.02, gz_f_top + 0.02, WHITE)
 # parrilla de techo (canasta de tubos negros)
@@ -148,18 +148,31 @@ for zz, y0 in ((rz0, yb), (rz1, yb)):                                       # ma
 for i in range(1, 4):                                                       # piso de la canasta
     zz = rz0 + i * (rz1 - rz0) / 4
     box(-rx, rx, yb, yb + 2 * t, zz - t, zz + t, RACK)
-# pilares (blancos, un poco por fuera del vidrio)
-def pillar(zb, zt, wdt):
-    for s in (-1, 1):
-        xb, xt = s * (W - 0.015), s * (W - 0.075)
-        quad([(xb, 1.02, zb - wdt), (xb, 1.02, zb + wdt), (xt, 1.58, zt + wdt), (xt, 1.58, zt - wdt)], WHITE, out=(s, 0.1, 0), bias=0.3)
-pillar(gz_r + 0.06, gz_r + 0.09, 0.07)       # C
-pillar(-0.55, -0.55, 0.05)                    # B
-pillar(gz_f_bot - 0.04, gz_f_top + 0.0, 0.05) # A
-# marco trasero blanco (portón) alrededor del vidrio
+# ventanas
+def side_pt(sd, y, z):
+    """Punto sobre el costado inclinado del habitáculo, un poco hacia afuera."""
+    return (sd * (W - 0.02 - (y - 1.02) / 0.56 * 0.06 + 0.006), y, z)
+yb_w, yt_w = 1.09, 1.52
+def a_pillar_z(y):  # borde delantero de la puerta, paralelo al parabrisas
+    return gz_f_bot - 0.10 - (y - 1.02) / 0.56 * (gz_f_bot - gz_f_top)
+for sd in (-1, 1):
+    # vidrio de la puerta (con la esquina delantera inclinada)
+    door = [(yb_w, -0.47), (yb_w, a_pillar_z(yb_w)), (yt_w, a_pillar_z(yt_w)), (yt_w, -0.47)]
+    quad([side_pt(sd, y, z) for y, z in door], GLASS, False, out=(sd, 0.1, 0), bias=0.2)
+    # ventana trasera lateral (cuarto)
+    quarter = [(yb_w, gz_r + 0.20), (yb_w, -0.63), (yt_w, -0.63), (yt_w, gz_r + 0.24)]
+    quad([side_pt(sd, y, z) for y, z in quarter], GLASS, False, out=(sd, 0.1, 0), bias=0.2)
+    # reflejo suave en la puerta
+    refl = [(yb_w + 0.04, -0.20), (yb_w + 0.04, -0.08), (yt_w - 0.04, 0.02), (yt_w - 0.04, -0.10)]
+    quad([side_pt(sd * 1.0005, y, z) for y, z in refl], (52, 60, 72), False, out=(sd, 0.1, 0), bias=0.25)
+# parabrisas
+def ws(f, x):
+    return (x, 1.02 + 0.56 * f + 0.004, gz_f_bot - (gz_f_bot - gz_f_top) * f + 0.004)
+hw = lambda f: W - 0.02 - 0.06 * f - 0.08
+quad([ws(0.07, -hw(0.07)), ws(0.07, hw(0.07)), ws(0.93, hw(0.93)), ws(0.93, -hw(0.93))], GLASS, False, out=(0, 0.7, 0.7), bias=0.2)
+# vidrio trasero (en el portón)
 zb = gz_r - 0.006
-for x0, x1, y0, y1 in ((-W + 0.02, W - 0.02, 1.02, 1.12), (-W + 0.02, -W + 0.14, 1.02, 1.56), (W - 0.14, W - 0.02, 1.02, 1.56), (-W + 0.08, W - 0.08, 1.50, 1.58)):
-    quad([(x0, y0, zb), (x1, y0, zb), (x1, y1, zb), (x0, y1, zb)], WHITE, out=(0, 0, -1), bias=0.3)
+quad([(-W + 0.14, 1.12, zb), (W - 0.14, 1.12, zb), (W - 0.14, 1.50, zb + 0.03), (-W + 0.14, 1.50, zb + 0.03)], GLASS, False, out=(0, 0, -1), bias=0.3)
 # luces traseras verticales (rojo + ámbar) con marco rojo oscuro, en las esquinas
 zl = ZR - 0.006
 for s in (-1, 1):
@@ -176,7 +189,7 @@ def disc(cx, cy, z, r, color, bias, seg=16):
     flat([(cx + r * math.cos(2 * math.pi * i / seg), cy + r * math.sin(2 * math.pi * i / seg)) for i in range(seg)], z, color, bias)
 
 # reflejo en el vidrio trasero
-zg = gz_r - 0.008
+zg = gz_r - 0.009
 flat([(-0.70, 1.14), (-0.50, 1.14), (-0.30, 1.48), (-0.50, 1.48)], zg, (58, 66, 80), 0.35)
 # manija del portón
 flat([(-0.52, 0.90), (-0.06, 0.90), (-0.06, 0.95), (-0.52, 0.95)], zl, (30, 31, 34), 0.4)
