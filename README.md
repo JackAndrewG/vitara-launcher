@@ -41,11 +41,6 @@ En otros radios funciona como launcher normal. Los controles de Música local y 
 
 Para volver al launcher original: Ajustes → Apps → Apps predeterminadas → App de inicio.
 
-## Menús ocultos
-
-- **Diagnóstico de música:** mantén presionada la tarjeta de música. Muestra las últimas señales recibidas y, en **Más…**, herramientas para ver señales de las apps, ajustes del sistema y exportar APKs a una memoria USB.
-- **Señales del CAN bus:** mantén presionada la velocidad. Muestra en vivo velocidad, luces y batería si el arnés CAN del radio las envía.
-
 ## Compilar
 
 Requiere JDK 17 y el SDK de Android (compileSdk 34).

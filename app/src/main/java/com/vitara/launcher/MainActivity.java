@@ -110,7 +110,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         pageApps = findViewById(R.id.pageApps);
         speed = findViewById(R.id.speed);
         // Menú oculto de depuración: mantener presionada la velocidad.
-        speed.setOnLongClickListener(v -> { showCanDebug(); return true; });
         mediaLabel = findViewById(R.id.mediaLabel);
         song = findViewById(R.id.song);
         artist = findViewById(R.id.artist);
@@ -137,7 +136,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         findViewById(R.id.railApps).setOnClickListener(v -> showPage(page == 1 ? 0 : 1));
 
         findViewById(R.id.mediaCard).setOnClickListener(v -> openMediaApp());
-        findViewById(R.id.mediaCard).setOnLongClickListener(v -> { showDiagnostics(); return true; });
         CarState.musicPkg = prefs.getString(SLOT_MUSIC, null);
         CarState.radioPkg = prefs.getString(SLOT_RADIO, null);
         registerReceiver(metaReceiver, MetaReceiver.filter());
@@ -145,9 +143,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         for (String a : new String[]{"update.widget.songname", "update.widget.playbtnstate", "update.widget.update_proBar",
                 "com.android.radio.widget.freq_volue"}) wf.addAction(a);
         registerReceiver(widgetReceiver, wf);
-        IntentFilter cf = new IntentFilter();
-        for (String a : CAN_ACTIONS) cf.addAction(a);
-        registerReceiver(canReceiver, cf);
         IntentFilter wake = new IntentFilter(Intent.ACTION_SCREEN_ON);
         wake.addAction(Intent.ACTION_USER_PRESENT);
         wake.addAction(Intent.ACTION_SCREEN_OFF);
@@ -242,7 +237,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         try { unregisterReceiver(packageReceiver); } catch (Exception ignored) { }
         try { unregisterReceiver(metaReceiver); } catch (Exception ignored) { }
         try { unregisterReceiver(widgetReceiver); } catch (Exception ignored) { }
-        try { unregisterReceiver(canReceiver); } catch (Exception ignored) { }
         try { unregisterReceiver(wakeReceiver); } catch (Exception ignored) { }
         try { getContentResolver().unregisterContentObserver(fmObserver); } catch (Exception ignored) { }
         try { getContentResolver().unregisterContentObserver(sysObserver); } catch (Exception ignored) { }
@@ -609,100 +603,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         }
     };
 
-    // ---------- Menú oculto: señales del CAN bus (mantener presionada la velocidad) ----------
-
-    private static final String[] CAN_ACTIONS = {
-            "xy.auto.canbus.speed", "com.xygala.canbus.tata.speed", "com.gps.broadcasereceiver.MYRECEIVER",
-            "xy.auto.canbus.light", "xy.xygala.lamplet", "xy.auto.canbus.battery"};
-    /** Última señal recibida por acción: texto de sus datos y hora. */
-    private final java.util.Map<String, String> canData = new java.util.LinkedHashMap<>();
-    private final java.util.Map<String, Long> canTime = new java.util.HashMap<>();
-    private final java.util.Map<String, Integer> canCount = new java.util.HashMap<>();
-
-    private final BroadcastReceiver canReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) {
-            String a = i.getAction();
-            if (a == null) return;
-            StringBuilder b = new StringBuilder();
-            android.os.Bundle e = i.getExtras();
-            if (e != null) for (String k : e.keySet()) {
-                if (b.length() > 0) b.append(", ");
-                b.append(k).append('=').append(e.get(k));
-            }
-            canData.put(a, b.length() == 0 ? "(sin datos)" : b.toString());
-            canTime.put(a, SystemClock.elapsedRealtime());
-            Integer n = canCount.get(a);
-            canCount.put(a, n == null ? 1 : n + 1);
-        }
-    };
-
-    private static int intExtraOf(String data, String key) {
-        if (data == null) return Integer.MIN_VALUE;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b" + key + "=(-?\\d+)").matcher(data);
-        return m.find() ? Integer.parseInt(m.group(1)) : Integer.MIN_VALUE;
-    }
-
-    private CharSequence canReport() {
-        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
-        long nowT = SystemClock.elapsedRealtime();
-        String[][] groups = {
-                {"VELOCIDAD", "xy.auto.canbus.speed", "speed", "com.xygala.canbus.tata.speed", "", "com.gps.broadcasereceiver.MYRECEIVER", "GPS_CURRENT_SPEED"},
-                {"LUCES", "xy.auto.canbus.light", "light", "xy.xygala.lamplet", ""},
-                {"BATERÍA", "xy.auto.canbus.battery", "battery"}};
-        for (String[] g : groups) {
-            b.append(g[0]).append('\n');
-            for (int k = 1; k + 1 < g.length + 1 && k < g.length; k += 2) {
-                String act = g[k], key = g[k + 1];
-                String data = canData.get(act);
-                boolean on = false;
-                String value;
-                if (data == null) value = "sin señal";
-                else {
-                    int v = key.isEmpty() ? Integer.MIN_VALUE : intExtraOf(data, key);
-                    on = v == Integer.MIN_VALUE || v > 0;
-                    value = (v == Integer.MIN_VALUE ? data : String.valueOf(v))
-                            + "   · hace " + ((nowT - canTime.get(act)) / 1000) + " s · " + canCount.get(act) + " avisos";
-                }
-                int start = b.length();
-                b.append("  ● ");
-                int color = data == null ? 0xFF555555 : on ? 0xFF4CD964 : 0xFFFF9500;
-                b.setSpan(new android.text.style.ForegroundColorSpan(color), start, b.length(), 0);
-                b.append(value).append('\n');
-                int s2 = b.length();
-                b.append("      ").append(act).append('\n');
-                b.setSpan(new android.text.style.ForegroundColorSpan(0xFF888888), s2, b.length(), 0);
-                b.setSpan(new android.text.style.RelativeSizeSpan(0.8f), s2, b.length(), 0);
-            }
-            b.append('\n');
-        }
-        b.append("Verde = activa / con valor · Naranja = llega en 0 · Gris = nunca llegó");
-        return b;
-    }
-
-    private void showCanDebug() {
-        TextView tv = new TextView(this);
-        tv.setTextSize(17);
-        tv.setTextColor(0xFFEEEEEE);
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
-        tv.setPadding(pad, pad / 2, pad, 0);
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(tv);
-        AlertDialog d = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Señales del CAN bus (en vivo)")
-                .setView(sv)
-                .setPositiveButton("Cerrar", null)
-                .create();
-        Runnable tick = new Runnable() {
-            @Override public void run() {
-                if (!d.isShowing()) return;
-                tv.setText(canReport());
-                main.postDelayed(this, 500);
-            }
-        };
-        d.setOnShowListener(x -> main.post(tick));
-        d.show();
-    }
-
     private static CarState.Now findNow(String pkg) {
         CarState.Now best = CarState.bestNowPlaying();
         if (best != null && best.pkg.equals(pkg)) return best;
@@ -716,164 +616,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         int dash = name.indexOf(" - ");
         if (dash > 0) { artist = name.substring(0, dash).trim(); title = name.substring(dash + 3).trim(); }
         CarState.setNow(LOCALMUSIC, title, artist, playing);
-    }
-
-    /** Muestra lo que el launcher ve de otras apps, para afinar la detección sin cable. */
-    private void showDiagnostics() {
-        StringBuilder b = new StringBuilder();
-        b.append("Acceso a avisos: ").append(listenerEnabled() ? "sí" : "no").append("\n");
-        b.append("Sesión multimedia: ").append(controller == null ? "ninguna" : controller.getPackageName()).append("\n");
-        b.append("Botón Música: ").append(prefs.getString(SLOT_MUSIC, "-")).append("\n");
-        b.append("Botón Radio: ").append(prefs.getString(SLOT_RADIO, "-")).append("\n");
-        b.append("\n");
-        b.append("Últimos avisos y señales:\n");
-        for (String line : CarState.recentLog()) b.append("• ").append(line).append("\n");
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Diagnóstico de música")
-                .setMessage(b.toString())
-                .setPositiveButton("Cerrar", null)
-                .setNegativeButton("Más…", (d, w) -> showMoreTools())
-                .show();
-    }
-
-    private void showMoreTools() {
-        String[] items = {"Señales de la radio", "Ajustes del sistema con FM/radio", "Exportar apps de Radio, Música y launcher original"};
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Herramientas")
-                .setItems(items, (d, w) -> {
-                    if (w == 0) showAppSignals();
-                    else if (w == 1) showRadioSettings();
-                    else exportApks();
-                })
-                .show();
-    }
-
-    /** Muchos radios guardan la frecuencia actual en los ajustes del sistema. */
-    private void showRadioSettings() {
-        StringBuilder b = new StringBuilder();
-        for (String table : new String[]{"system", "global", "secure"}) {
-            try (android.database.Cursor c = getContentResolver().query(
-                    android.net.Uri.parse("content://settings/" + table), new String[]{"name", "value"}, null, null, null)) {
-                while (c != null && c.moveToNext()) {
-                    String n = c.getString(0), v = c.getString(1);
-                    if (n == null) continue;
-                    String l = n.toLowerCase(Locale.ROOT);
-                    if (l.contains("fm") || l.contains("radio") || l.contains("freq") || l.contains("band")
-                            || l.contains("tuner") || l.contains("music") || l.contains("source") || l.contains("audio_mode"))
-                        b.append(table).append(" · ").append(n).append(" = ").append(v).append("\n");
-                }
-            } catch (Exception e) {
-                b.append(table).append(": sin acceso\n");
-            }
-        }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Ajustes con FM / radio")
-                .setMessage(b.length() == 0 ? "No encontré ninguno." : b.toString())
-                .setPositiveButton("Cerrar", null)
-                .show();
-    }
-
-    /**
-     * Copia los APK de Radio y Música (en segundo plano, para no congelar el launcher):
-     *  1) directo a cada memoria USB/SD conectada, en Android/data/com.vitara.launcher/files
-     *  2) a Descargas/VitaraLauncher
-     */
-    private void exportApks() {
-        android.app.ProgressDialog pd = new android.app.ProgressDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-        pd.setMessage("Copiando apps… no apagues el radio");
-        pd.setCancelable(false);
-        pd.show();
-        new Thread(() -> {
-            StringBuilder b = new StringBuilder();
-            java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
-            set.add(prefs.getString(SLOT_RADIO, null));
-            set.add(prefs.getString(SLOT_MUSIC, null));
-            set.add("com.acloud.stub.extradio");
-            // Launcher del fabricante: sabe controlar Música local y la Radio, así que nos interesa estudiarlo.
-            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-            for (android.content.pm.ResolveInfo r : getPackageManager().queryIntentActivities(home, 0))
-                if (!getPackageName().equals(r.activityInfo.packageName)) set.add(r.activityInfo.packageName);
-            set.remove(null);
-            String[] pkgs = set.toArray(new String[0]);
-            java.io.File[] dirs = getExternalFilesDirs(null);
-            for (String pkg : pkgs) {
-                if (pkg == null) continue;
-                String src;
-                try { src = getPackageManager().getApplicationInfo(pkg, 0).sourceDir; }
-                catch (Exception e) { b.append("✗ ").append(pkg).append(": no instalada\n"); continue; }
-                java.io.File f = new java.io.File(src);
-                b.append("▶ ").append(pkg).append(" (").append(f.length() / 1024 / 1024).append(" MB)\n");
-                // 1) memorias externas (USB / SD): la carpeta propia de la app no necesita permisos
-                if (dirs != null) for (java.io.File d : dirs) {
-                    if (d == null) continue;
-                    try {
-                        d.mkdirs();
-                        java.io.File out = new java.io.File(d, pkg + ".apk");
-                        copy(new java.io.FileInputStream(f), new java.io.FileOutputStream(out));
-                        b.append("   ✓ ").append(out.getAbsolutePath()).append("\n");
-                    } catch (Throwable e) {
-                        b.append("   ✗ ").append(d.getAbsolutePath()).append(": ").append(e.getClass().getSimpleName()).append("\n");
-                    }
-                }
-                // 2) Descargas
-                try {
-                    android.content.ContentValues cv = new android.content.ContentValues();
-                    cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, pkg + ".apk");
-                    cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
-                    cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download/VitaraLauncher");
-                    android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                    if (uri == null) throw new java.io.IOException("sin acceso a Descargas");
-                    copy(new java.io.FileInputStream(f), getContentResolver().openOutputStream(uri));
-                    b.append("   ✓ Descargas/VitaraLauncher\n");
-                } catch (Throwable e) {
-                    b.append("   ✗ Descargas: ").append(e.getClass().getSimpleName()).append("\n");
-                }
-            }
-            b.append("\nSi tienes una memoria USB conectada, los archivos quedan en ella dentro de Android › data › com.vitara.launcher › files.");
-            main.post(() -> {
-                try { pd.dismiss(); } catch (Exception ignored) { }
-                new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle("Exportar apps")
-                        .setMessage(b.toString())
-                        .setPositiveButton("Cerrar", null)
-                        .show();
-            });
-        }).start();
-    }
-
-    private static void copy(java.io.InputStream in, java.io.OutputStream out) throws java.io.IOException {
-        try (java.io.InputStream i = in; java.io.OutputStream o = out) {
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = i.read(buf)) > 0) o.write(buf, 0, n);
-        }
-    }
-
-    /** Lista las órdenes que declaran las apps de Radio y Música (para controlarlas desde aquí). */
-    private void showAppSignals() {
-        StringBuilder b = new StringBuilder();
-        for (String pkg : new String[]{prefs.getString(SLOT_RADIO, null), prefs.getString(SLOT_MUSIC, null)}) {
-            if (pkg == null) continue;
-            b.append("▶ ").append(pkg).append("\n");
-            try {
-                String apk = getPackageManager().getApplicationInfo(pkg, 0).sourceDir;
-                for (String t : ManifestStrings.read(apk)) {
-                    String l = t.toLowerCase(Locale.ROOT);
-                    if (!t.contains(".") || t.startsWith("android.permission") || t.contains("/") || t.length() > 80) continue;
-                    if (l.contains("action") || l.contains("radio") || l.contains("music") || l.contains("media")
-                            || l.contains("key") || l.contains("fm") || l.contains("play"))
-                        b.append(t).append("\n");
-                }
-            } catch (Exception e) {
-                b.append("(no se pudo leer: ").append(e.getClass().getSimpleName()).append(")\n");
-            }
-            b.append("\n");
-        }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Señales de Radio y Música")
-                .setMessage(b.toString())
-                .setPositiveButton("Cerrar", null)
-                .show();
     }
 
     private void updateProgress() {
