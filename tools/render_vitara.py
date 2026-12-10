@@ -104,7 +104,7 @@ for z, w, ytop in ((ZR, W - c, 1.02), (ZR + c, W, 1.03), (ZF - 0.12, W, 0.98), (
     rings.append([(-w, 0.42, z), (w, 0.42, z), (w, ytop, z), (-w, ytop, z)])
 loft(rings, WHITE)
 # moldura inferior y estribos
-box(-W - 0.02, W + 0.02, 0.36, 0.48, ZR - 0.10, ZR + 0.25, TRIM)    # parachoques trasero
+box(-W - 0.04, W + 0.04, 0.30, 0.52, ZR - 0.12, ZR + 0.25, (30, 31, 34))    # parachoques trasero
 box(-W - 0.02, W + 0.02, 0.36, 0.52, ZF - 0.20, ZF + 0.10, TRIM)    # parachoques delantero
 for s in (-1, 1):
     box(s * W - 0.03 if s > 0 else -W - 0.03, s * W + 0.03 if s > 0 else -W + 0.03, 0.40, 0.50, ZR + 0.3, ZF - 0.3, TRIM)
@@ -152,16 +152,47 @@ pillar(gz_f_bot - 0.04, gz_f_top + 0.0, 0.05) # A
 zb = gz_r - 0.006
 for x0, x1, y0, y1 in ((-W + 0.02, W - 0.02, 1.02, 1.12), (-W + 0.02, -W + 0.14, 1.02, 1.56), (W - 0.14, W - 0.02, 1.02, 1.56), (-W + 0.08, W - 0.08, 1.50, 1.58)):
     quad([(x0, y0, zb), (x1, y0, zb), (x1, y1, zb), (x0, y1, zb)], WHITE, out=(0, 0, -1), bias=0.3)
-# luces traseras verticales (rojo + ámbar)
+# luces traseras verticales (rojo + ámbar) con marco rojo oscuro, en las esquinas
 zl = ZR - 0.006
 for s in (-1, 1):
-    xa, xb = s * (W - 0.20), s * (W - 0.09)
-    quad([(xa, 0.62, zl), (xb, 0.62, zl), (xb, 0.84, zl), (xa, 0.84, zl)], RED, False, out=(0, 0, -1), bias=0.8, tag=('red', s))
-    quad([(xa, 0.84, zl), (xb, 0.84, zl), (xb, 0.98, zl), (xa, 0.98, zl)], AMBER, False, out=(0, 0, -1), bias=0.8, tag=('amber', s))
-# placa
-quad([(-0.18, 0.40, zl - 0.10), (0.18, 0.40, zl - 0.10), (0.18, 0.50, zl - 0.10), (-0.18, 0.50, zl - 0.10)], PLATE, False, out=(0, 0, -1), bias=0.3)
-# llanta de repuesto
-cylinder(0.0, 0.78, ZR - 0.13, 0.34, 'z', 0.22, TIRE, 24, RIM, 0.22, 0.07)
+    xa, xb = s * (W - 0.18), s * (W - 0.07)
+    quad([(xa - s * 0.012, 0.565, zl), (xb + s * 0.012, 0.565, zl), (xb + s * 0.012, 0.995, zl), (xa - s * 0.012, 0.995, zl)], (120, 20, 26), False, out=(0, 0, -1), bias=0.75)
+    quad([(xa, 0.58, zl), (xb, 0.58, zl), (xb, 0.86, zl), (xa, 0.86, zl)], RED, False, out=(0, 0, -1), bias=0.8, tag=('red', s))
+    quad([(xa, 0.875, zl), (xb, 0.875, zl), (xb, 0.98, zl), (xa, 0.98, zl)], AMBER, False, out=(0, 0, -1), bias=0.8, tag=('amber', s))
+
+def flat(points2d, z, color, bias):
+    """Polígono plano sobre la cara trasera (x, y)."""
+    quad([(x, y, z) for x, y in points2d], color, False, out=(0, 0, -1), bias=bias)
+
+def disc(cx, cy, z, r, color, bias, seg=16):
+    flat([(cx + r * math.cos(2 * math.pi * i / seg), cy + r * math.sin(2 * math.pi * i / seg)) for i in range(seg)], z, color, bias)
+
+# reflejo en el vidrio trasero
+zg = gz_r - 0.008
+flat([(-0.70, 1.14), (-0.50, 1.14), (-0.30, 1.48), (-0.50, 1.48)], zg, (58, 66, 80), 0.35)
+# manija del portón
+flat([(-0.52, 0.90), (-0.06, 0.90), (-0.06, 0.95), (-0.52, 0.95)], zl, (30, 31, 34), 0.4)
+# placa negra con la S cromada
+flat([(-0.52, 0.60), (-0.10, 0.60), (-0.10, 0.84), (-0.52, 0.84)], zl, (26, 27, 30), 0.4)
+def S(u, v):  # u, v en 0..1 dentro del emblema
+    return (-0.385 + u * 0.15, 0.625 + v * 0.19)
+CHROME, CHROME_D = (226, 229, 234), (150, 154, 162)
+flat([S(0.15, 1.0), S(1.0, 1.0), S(0.55, 0.62), S(0.0, 0.62)], zl - 0.002, CHROME, 0.45)   # trazo superior
+flat([S(0.0, 0.62), S(0.55, 0.62), S(1.0, 0.38), S(0.45, 0.38)], zl - 0.002, CHROME_D, 0.45)  # centro
+flat([S(0.45, 0.38), S(1.0, 0.38), S(0.85, 0.0), S(0.0, 0.0)], zl - 0.002, CHROME, 0.45)      # trazo inferior
+# remolque bajo el parachoques
+box(-0.06, 0.06, 0.30, 0.36, ZR - 0.16, ZR - 0.04, RIM)
+# llanta de repuesto (a la derecha, montando sobre el vidrio), rin blanco con 6 pernos
+SX, SY, SZ, SR, SW = 0.25, 0.98, ZR - 0.14, 0.35, 0.22
+cylinder(SX, SY, SZ, SR, 'z', SW, TIRE, 28)
+zf_ = SZ - SW / 2 - 0.004
+disc(SX, SY, zf_, SR * 0.86, (40, 41, 44), 0.55, 28)    # anillo del flanco
+disc(SX, SY, zf_ - 0.002, SR * 0.80, TIRE, 0.56, 28)
+disc(SX, SY, zf_ - 0.004, SR * 0.60, (232, 234, 238), 0.6, 24)  # rin
+disc(SX, SY, zf_ - 0.006, SR * 0.15, (28, 28, 30), 0.7, 12)     # centro
+for i in range(6):
+    t = 2 * math.pi * i / 6 + math.pi / 6
+    disc(SX + SR * 0.38 * math.cos(t), SY + SR * 0.38 * math.sin(t), zf_ - 0.006, SR * 0.07, (150, 154, 160), 0.7, 10)
 # frente: faros y parrilla
 zf = ZF + 0.006
 quad([(-0.40, 0.62, zf), (0.40, 0.62, zf), (0.40, 0.84, zf), (-0.40, 0.84, zf)], TRIM, False, out=(0, 0, 1), bias=0.3)
