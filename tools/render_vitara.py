@@ -121,6 +121,25 @@ cab = [
 loft(cab, GLASS)
 # techo
 box(-W + 0.06, W - 0.06, 1.58, 1.64, gz_r + 0.02, gz_f_top + 0.02, WHITE)
+# parrilla de techo (canasta de tubos negros)
+RACK = (58, 60, 64)
+rx, rz0, rz1, t = W - 0.10, gz_r + 0.06, gz_f_top - 0.02, 0.022
+yb, yt = 1.70, 1.80                      # base y borde superior de la canasta
+for sx in (-1, 1):
+    box(sx * rx - t, sx * rx + t, yt - 2 * t, yt, rz0, rz1, RACK)          # borde superior
+    box(sx * rx - t, sx * rx + t, yb, yb + 2 * t, rz0, rz1, RACK)          # base
+    for i in range(7):                                                     # postes
+        zz = rz0 + i * (rz1 - rz0) / 6
+        box(sx * rx - t, sx * rx + t, 1.63 if i in (0, 3, 6) else yb, yt, zz - t, zz + t, RACK)
+for zz, y0 in ((rz0, yb), (rz1, yb)):                                       # marco trasero y delantero
+    box(-rx, rx, yt - 2 * t, yt, zz - t, zz + t, RACK)
+    box(-rx, rx, y0, y0 + 2 * t, zz - t, zz + t, RACK)
+    for i in range(1, 6):
+        xx = -rx + i * 2 * rx / 6
+        box(xx - t, xx + t, yb, yt, zz - t, zz + t, RACK)
+for i in range(1, 4):                                                       # piso de la canasta
+    zz = rz0 + i * (rz1 - rz0) / 4
+    box(-rx, rx, yb, yb + 2 * t, zz - t, zz + t, RACK)
 # pilares (blancos, un poco por fuera del vidrio)
 def pillar(zb, zt, wdt):
     for s in (-1, 1):
@@ -158,7 +177,7 @@ for s in (-1, 1):
         cylinder(s * 0.72, 0.34, zc, 0.34, 'x', 0.24, TIRE, 22, RIM, 0.20, 0.06)
 
 # ---------- render
-def render(yaw_deg, size=(600, 480), ss=3, pitch=11, dist=7.2, fov=28, target_y=0.85):
+def render(yaw_deg, size=(600, 480), ss=3, pitch=15, dist=7.2, fov=28, target_y=0.85):
     Wd, Ht = size[0] * ss, size[1] * ss
     yaw = math.radians(yaw_deg)
     pitch_r = math.radians(pitch)
