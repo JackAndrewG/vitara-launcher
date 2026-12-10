@@ -107,19 +107,51 @@ rings = []
 for z, w, ytop in ((ZR, W - c, 1.02), (ZR + c, W, 1.03), (ZF - 0.12, W, 0.98), (ZF, W - 0.06, 0.92)):
     rings.append([(-w, 0.42, z), (w, 0.42, z), (w, ytop, z), (-w, ytop, z)])
 loft(rings, WHITE)
+# costados con los pasos de rueda recortados: el lado largo del loft se reemplaza
+# por franjas angostas para que el orden de dibujo funcione contra las ruedas
+WELLS = (-1.05, 1.12)
+RW, YC = 0.44, 0.40          # radio del hueco y altura de su centro
+def arch_y(z):
+    for zc in WELLS:
+        d = z - zc
+        if abs(d) < RW:
+            return YC + math.sqrt(RW * RW - d * d)
+    return 0.42
+za, zb_ = ZR + c, ZF - 0.12
+def side_top(z):
+    return 1.03 + (0.98 - 1.03) * (z - za) / (zb_ - za)
+faces[:] = [f for f in faces if not ((all(abs(p[0] - W) < 1e-6 for p in f[0]) or all(abs(p[0] + W) < 1e-6 for p in f[0])) and
+                                     min(p[2] for p in f[0]) <= za + 1e-6 and max(p[2] for p in f[0]) >= zb_ - 1e-6)]
+N = 60
+zs = [za + (zb_ - za) * i / N for i in range(N + 1)]
+for zc in WELLS:  # cortes siguiendo el arco (por ángulo) para que el borde sea curvo
+    zs += [zc + RW * math.cos(math.pi * i / 32) for i in range(33)]
+zs = sorted(set(round(z, 5) for z in zs))
+for sd in (-1, 1):
+    for z0, z1 in zip(zs, zs[1:]):
+        q = [(sd * W, arch_y(z0), z0), (sd * W, arch_y(z1), z1), (sd * W, side_top(z1), z1), (sd * W, side_top(z0), z0)]
+        quad(q, WHITE, out=(sd, 0, 0))
+    # interior del paso de rueda (techo curvo y pared interna oscuros) y moldura
+    LINER = (14, 14, 16)
+    for zc in WELLS:
+        n = 16
+        angs = [math.pi * i / n for i in range(n + 1)]
+        pt = lambda a, r: (zc + r * math.cos(a), YC + r * math.sin(a))
+        for a0, a1 in zip(angs, angs[1:]):
+            (z0, y0), (z1, y1) = pt(a0, RW), pt(a1, RW)
+            for sg in (1, -1):  # doble cara: siempre tapa lo que hay detrás
+                quad([(sd * W, y0, z0), (sd * (W - 0.32), y0, z0), (sd * (W - 0.32), y1, z1), (sd * W, y1, z1)],
+                     LINER, False, out=(0, sg * (-(y0 + y1) / 2 + YC), sg * (-(z0 + z1) / 2 + zc)), bias=0.04)
+            quad([(sd * (W - 0.32), YC, zc), (sd * (W - 0.32), y0, z0), (sd * (W - 0.32), y1, z1)], LINER, False, out=(sd, 0, 0))
+            (i0, iy0), (i1, iy1) = pt(a0, RW - 0.01), pt(a1, RW - 0.01)
+            (o0, oy0), (o1, oy1) = pt(a0, RW + 0.07), pt(a1, RW + 0.07)
+            quad([(sd * (W + 0.01), iy0, i0), (sd * (W + 0.01), oy0, o0), (sd * (W + 0.01), oy1, o1), (sd * (W + 0.01), iy1, i1)],
+                 TRIM, True, out=(sd, 0, 0), bias=0.15)
 # moldura inferior y estribos
 box(-W - 0.04, W + 0.04, 0.30, 0.52, ZR - 0.12, ZR + 0.25, (30, 31, 34))    # parachoques trasero
 box(-W - 0.02, W + 0.02, 0.36, 0.52, ZF - 0.20, ZF + 0.10, TRIM)    # parachoques delantero
 for s in (-1, 1):
-    box(s * W - 0.03 if s > 0 else -W - 0.03, s * W + 0.03 if s > 0 else -W + 0.03, 0.40, 0.50, ZR + 0.3, ZF - 0.3, TRIM)
-    # pasos de rueda: hueco oscuro en arco con moldura negra alrededor
-    for zc in (-1.05, 1.12):
-        xs = s * (W + 0.004)
-        arc = lambda rr, a0, a1, n=14: [(zc + rr * math.cos(a0 + (a1 - a0) * i / n), 0.40 + rr * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
-        well = [(zc - 0.42, 0.42)] + arc(0.42, math.pi, 0) + [(zc + 0.42, 0.42)]
-        quad([(xs, y, z) for z, y in well], (12, 12, 13), False, out=(s, 0, 0), bias=0.0)
-        ring = arc(0.50, math.pi, 0) + arc(0.42, 0, math.pi)
-        quad([(s * (W + 0.008), y, z) for z, y in ring], TRIM, True, out=(s, 0, 0), bias=0.02)
+    box(s * W - 0.03 if s > 0 else -W - 0.03, s * W + 0.03 if s > 0 else -W + 0.03, 0.40, 0.50, -1.05 + 0.50, 1.12 - 0.50, TRIM)  # estribo solo entre ruedas
 # habitáculo blanco; los vidrios van encima como paneles oscuros
 gz_r, gz_f_bot, gz_f_top = ZR + 0.02, 0.62, 0.05
 cab = [
@@ -226,7 +258,7 @@ for s in (-1, 1):
 # ruedas
 for s in (-1, 1):
     for zc in (-1.05, 1.12):
-        cylinder(s * 0.72, 0.34, zc, 0.34, 'x', 0.24, TIRE, 22, RIM, 0.20, 0.06, bias=0.12)
+        cylinder(s * 0.72, 0.34, zc, 0.34, 'x', 0.24, TIRE, 22, RIM, 0.20, 0.06)
 
 # ---------- render
 def render(yaw_deg, size=(600, 480), ss=3, pitch=15, dist=7.2, fov=28, target_y=0.85):
