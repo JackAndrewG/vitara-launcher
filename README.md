@@ -6,7 +6,7 @@ Launcher (pantalla de inicio) para radios Android de carro, hecho para un **Suzu
 
 ## Qué hace
 
-- **Vitara en 3D:** visto desde atrás. Antes de un giro del GPS rota para mostrar el costado y parpadea la direccional de ese lado. La carretera avanza con la velocidad, salen estelas de viento, notas musicales cuando hay música y se encienden las luces de freno cuando está detenido.
+- **Vitara en 3D:** visto desde atrás. Antes de un giro del GPS rota 10° para mostrar un poco el costado y parpadea la direccional de ese lado. La carretera avanza con la velocidad, salen estelas de viento, notas musicales cuando hay música y se encienden las luces de freno cuando está detenido.
 - **Vista 360:** desliza hacia la derecha desde el inicio para ver el carro completo y girarlo con el dedo, o con los botones Frente, Lado, Atrás y Tres cuartos.
 - **Franja de música** abajo, con los botones (⏮ ⏯ ⏭) a la izquierda, del lado del conductor: título, artista, barras de audio y progreso. Cada botón tiene su animación y su clic.
   - **Bluetooth** y cualquier app con sesión multimedia (Spotify, YouTube Music…).

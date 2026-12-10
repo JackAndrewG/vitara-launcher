@@ -30,15 +30,15 @@ import java.util.Random;
 /**
  * El Vitara en 3D. Se dibuja con cuadros ya renderizados (assets/car/vNNN.webp, uno cada 5°;
  * los genera tools/render_vitara.py), así que no hace falta 3D en vivo.
- *  - Inicio: el carro visto desde atrás a 10°. Antes de un giro del GPS rota para mostrar
+ *  - Inicio: el carro visto recto desde atrás; antes de un giro rota 10° (350° o 10°). Antes de un giro del GPS rota para mostrar
  *    el costado y parpadea la direccional de ese lado.
  *  - Velocidad > 0: la carretera avanza y aparecen estelas de viento. Detenido: luces de freno.
  *  - Música sonando: notas musicales que salen del carro.
  *  - Modo 360 (setInteractive): se gira arrastrando el dedo.
  */
 public class CarView extends View {
-    public static final float BASE_ANGLE = 10f;
-    private static final float TURN_ANGLE = 25f;
+    public static final float BASE_ANGLE = 0f;
+    private static final float TURN_ANGLE = 10f;
 
     private static final class Light { boolean red; int side; float x, y, w, h, facing; }
     private static final class Frame { float[] bbox = new float[4]; final List<Light> lights = new ArrayList<>(); }
