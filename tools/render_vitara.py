@@ -1,0 +1,222 @@
+"""Low-poly Vitara 3 puertas (1a generación) dibujado por código.
+
+Genera PNG transparentes del carro visto desde distintos ángulos:
+  python3 tools/render_vitara.py <carpeta_salida> [--sheet]
+Ángulo 0 = vista trasera; positivo = la cámara gira hacia el lado derecho del carro.
+"""
+import math, os, sys
+from PIL import Image, ImageDraw, ImageFilter
+
+# ---------- colores
+WHITE = (236, 238, 240)
+GLASS = (34, 40, 48)
+TRIM = (52, 54, 58)
+TIRE = (24, 24, 26)
+RIM = (178, 182, 188)
+HUB = (90, 94, 100)
+RED = (200, 30, 36)
+AMBER = (235, 140, 30)
+LIGHT = (240, 240, 220)
+PLATE = (30, 30, 32)
+
+def norm(v):
+    l = math.sqrt(sum(c * c for c in v)) or 1
+    return tuple(c / l for c in v)
+
+def sub(a, b): return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+def cross(a, b): return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+def dot(a, b): return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
+
+faces = []  # (points, color, shade)
+
+def part(polys, color, shade=True, center=None):
+    pts = [p for poly in polys for p in poly]
+    c = center or tuple(sum(p[i] for p in pts) / len(pts) for i in range(3))
+    for poly in polys:
+        n = norm(cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])))
+        fc = tuple(sum(p[i] for p in poly) / len(poly) for i in range(3))
+        if dot(n, sub(fc, c)) < 0:
+            poly = poly[::-1]
+        faces.append((poly, color, shade, 0.0))
+
+def prism(section, z0, z1, color, caps=True):
+    """Extrude a convex polygon in the XY plane along Z."""
+    a = [(x, y, z0) for x, y in section]
+    b = [(x, y, z1) for x, y in section]
+    polys = [[a[i], a[(i+1) % len(a)], b[(i+1) % len(b)], b[i]] for i in range(len(a))]
+    if caps:
+        polys += [a, b]
+    part(polys, color)
+
+def loft(rings, color):
+    """Faces between rings of equal size (convex solid)."""
+    polys = []
+    for r0, r1 in zip(rings, rings[1:]):
+        n = len(r0)
+        polys += [[r0[i], r0[(i+1) % n], r1[(i+1) % n], r1[i]] for i in range(n)]
+    polys += [rings[0], rings[-1]]
+    part(polys, color)
+
+def box(x0, x1, y0, y1, z0, z1, color):
+    prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, color)
+
+def quad(p, color, shade=True, out=None, bias=0.0):
+    """Flat decal; `out` = outward direction used to fix the winding."""
+    if out is not None:
+        n = cross(sub(p[1], p[0]), sub(p[2], p[0]))
+        if dot(n, out) < 0:
+            p = p[::-1]
+    faces.append((p, color, shade, bias))
+
+def cylinder(cx, cy, cz, r, axis, w, color, seg=20, rim_color=None, rim_r=None, hub_r=None):
+    ring0, ring1 = [], []
+    for i in range(seg):
+        t = 2 * math.pi * i / seg
+        u, v = r * math.cos(t), r * math.sin(t)
+        if axis == 'x':
+            ring0.append((cx - w/2, cy + v, cz + u)); ring1.append((cx + w/2, cy + v, cz + u))
+        else:
+            ring0.append((cx + u, cy + v, cz - w/2)); ring1.append((cx + u, cy + v, cz + w/2))
+    loft([ring0, ring1], color)
+    if rim_color:
+        for side, ring in ((-1, ring0), (1, ring1)):
+            for rr, col in ((rim_r, rim_color), (hub_r, HUB)):
+                pts = []
+                for i in range(seg):
+                    t = 2 * math.pi * i / seg
+                    u, v = rr * math.cos(t), rr * math.sin(t)
+                    off = side * (w/2 + 0.004 * (2 if col == HUB else 1))
+                    pts.append((cx + off, cy + v, cz + u) if axis == 'x' else (cx + u, cy + v, cz + off))
+                o = (side, 0, 0) if axis == 'x' else (0, 0, side)
+                quad(pts, col, out=o, bias=0.5 if col == RIM else 0.6)
+
+# ---------- modelo (metros; x derecha, y arriba, z hacia el frente)
+W = 0.82          # media anchura carrocería
+ZR, ZF = -1.62, 1.72
+# carrocería baja (planta con esquinas recortadas)
+sec = [(-W, 0.42), (W, 0.42), (W, 1.02), (-W, 1.02)]
+c = 0.07
+rings = []
+for z, w, ytop in ((ZR, W - c, 1.02), (ZR + c, W, 1.03), (ZF - 0.12, W, 0.98), (ZF, W - 0.06, 0.92)):
+    rings.append([(-w, 0.42, z), (w, 0.42, z), (w, ytop, z), (-w, ytop, z)])
+loft(rings, WHITE)
+# moldura inferior y estribos
+box(-W - 0.02, W + 0.02, 0.36, 0.48, ZR - 0.10, ZR + 0.25, TRIM)    # parachoques trasero
+box(-W - 0.02, W + 0.02, 0.36, 0.52, ZF - 0.20, ZF + 0.10, TRIM)    # parachoques delantero
+for s in (-1, 1):
+    box(s * W - 0.03 if s > 0 else -W - 0.03, s * W + 0.03 if s > 0 else -W + 0.03, 0.40, 0.50, ZR + 0.3, ZF - 0.3, TRIM)
+    # pasos de rueda
+    for zc in (-1.05, 1.12):
+        x0, x1 = (W - 0.01, W + 0.06) if s > 0 else (-W - 0.06, -W + 0.01)
+        prism([(x0, 0.42), (x1, 0.42), (x1, 0.78), (x0, 0.78)], zc - 0.45, zc + 0.45, TRIM)
+# habitáculo: vidrio con techo blanco
+gz_r, gz_f_bot, gz_f_top = ZR + 0.02, 0.62, 0.05
+cab = [
+    [(-W + 0.02, 1.02, gz_r), (W - 0.02, 1.02, gz_r), (W - 0.02, 1.02, gz_f_bot), (-W + 0.02, 1.02, gz_f_bot)],
+    [(-W + 0.08, 1.58, gz_r + 0.04), (W - 0.08, 1.58, gz_r + 0.04), (W - 0.08, 1.58, gz_f_top), (-W + 0.08, 1.58, gz_f_top)],
+]
+loft(cab, GLASS)
+# techo
+box(-W + 0.06, W - 0.06, 1.58, 1.64, gz_r + 0.02, gz_f_top + 0.02, WHITE)
+# pilares (blancos, un poco por fuera del vidrio)
+def pillar(zb, zt, wdt):
+    for s in (-1, 1):
+        xb, xt = s * (W - 0.015), s * (W - 0.075)
+        quad([(xb, 1.02, zb - wdt), (xb, 1.02, zb + wdt), (xt, 1.58, zt + wdt), (xt, 1.58, zt - wdt)], WHITE, out=(s, 0.1, 0), bias=0.3)
+pillar(gz_r + 0.06, gz_r + 0.09, 0.07)       # C
+pillar(-0.55, -0.55, 0.05)                    # B
+pillar(gz_f_bot - 0.04, gz_f_top + 0.0, 0.05) # A
+# marco trasero blanco (portón) alrededor del vidrio
+zb = gz_r - 0.006
+for x0, x1, y0, y1 in ((-W + 0.02, W - 0.02, 1.02, 1.12), (-W + 0.02, -W + 0.14, 1.02, 1.56), (W - 0.14, W - 0.02, 1.02, 1.56), (-W + 0.08, W - 0.08, 1.50, 1.58)):
+    quad([(x0, y0, zb), (x1, y0, zb), (x1, y1, zb), (x0, y1, zb)], WHITE, out=(0, 0, -1), bias=0.3)
+# luces traseras verticales (rojo + ámbar)
+zl = ZR - 0.006
+for s in (-1, 1):
+    xa, xb = s * (W - 0.20), s * (W - 0.09)
+    quad([(xa, 0.62, zl), (xb, 0.62, zl), (xb, 0.84, zl), (xa, 0.84, zl)], RED, False, out=(0, 0, -1), bias=0.8)
+    quad([(xa, 0.84, zl), (xb, 0.84, zl), (xb, 0.98, zl), (xa, 0.98, zl)], AMBER, False, out=(0, 0, -1), bias=0.8)
+# placa
+quad([(-0.18, 0.40, zl - 0.10), (0.18, 0.40, zl - 0.10), (0.18, 0.50, zl - 0.10), (-0.18, 0.50, zl - 0.10)], PLATE, False, out=(0, 0, -1), bias=0.3)
+# llanta de repuesto
+cylinder(0.0, 0.78, ZR - 0.13, 0.34, 'z', 0.22, TIRE, 24, RIM, 0.22, 0.07)
+# frente: faros y parrilla
+zf = ZF + 0.006
+quad([(-0.40, 0.62, zf), (0.40, 0.62, zf), (0.40, 0.84, zf), (-0.40, 0.84, zf)], TRIM, False, out=(0, 0, 1), bias=0.3)
+for s in (-1, 1):
+    xa, xb = s * 0.44, s * (W - 0.10)
+    quad([(xa, 0.64, zf), (xb, 0.64, zf), (xb, 0.84, zf), (xa, 0.84, zf)], LIGHT, False, out=(0, 0, 1), bias=0.3)
+# espejos
+for s in (-1, 1):
+    box(s * W + (0 if s > 0 else -0.14), s * W + (0.14 if s > 0 else 0), 1.04, 1.18, 0.45, 0.55, TRIM)
+# ruedas
+for s in (-1, 1):
+    for zc in (-1.05, 1.12):
+        cylinder(s * 0.72, 0.34, zc, 0.34, 'x', 0.24, TIRE, 22, RIM, 0.20, 0.06)
+
+# ---------- render
+def render(yaw_deg, size=(600, 480), ss=3, pitch=11, dist=7.2, fov=28, target_y=0.85):
+    Wd, Ht = size[0] * ss, size[1] * ss
+    yaw = math.radians(yaw_deg)
+    pitch_r = math.radians(pitch)
+    # cámara detrás del carro (z negativo) girando alrededor del eje y
+    cam = (dist * math.cos(pitch_r) * math.sin(yaw), target_y + dist * math.sin(pitch_r),
+           -dist * math.cos(pitch_r) * math.cos(yaw))
+    tgt = (0, target_y, 0)
+    fwd = norm(sub(tgt, cam))
+    right = norm(cross(fwd, (0, 1, 0)))
+    right = (-right[0], -right[1], -right[2])
+    up = cross(right, fwd)
+    up = (-up[0], -up[1], -up[2])
+    f = (Ht / 2) / math.tan(math.radians(fov / 2))
+    light = norm((0.5, 0.9, -0.6))
+
+    def proj(p):
+        d = sub(p, cam)
+        x, y, z = dot(d, right), dot(d, up), dot(d, fwd)
+        return (Wd / 2 + f * x / z, Ht * 0.56 - f * y / z, z)
+
+    img = Image.new('RGBA', (Wd, Ht), (0, 0, 0, 0))
+    dr = ImageDraw.Draw(img)
+    # sombra
+    sh = Image.new('L', (Wd, Ht), 0)
+    sd = ImageDraw.Draw(sh)
+    ground = []
+    for i in range(32):
+        t = 2 * math.pi * i / 32
+        ground.append(proj((1.05 * math.cos(t), 0.0, 2.0 * math.sin(t)))[:2])
+    sd.polygon(ground, fill=150)
+    sh = sh.filter(ImageFilter.GaussianBlur(18 * ss))
+    img.paste((0, 0, 0, 255), (0, 0), sh)
+    dr = ImageDraw.Draw(img)
+
+    items = []
+    for poly, color, shade, bias in faces:
+        n = norm(cross(sub(poly[1], poly[0]), sub(poly[2], poly[0])))
+        fc = tuple(sum(p[i] for p in poly) / len(poly) for i in range(3))
+        if dot(n, sub(cam, fc)) <= 0:
+            continue
+        depth = math.sqrt(sum(c * c for c in sub(fc, cam)))
+        k = 1.0
+        if shade:
+            k = 0.62 + 0.38 * max(0, dot(n, light))
+        col = tuple(min(255, int(c * k)) for c in color) + (255,)
+        items.append((depth - bias, [proj(p)[:2] for p in poly], col))
+    items.sort(key=lambda t: -t[0])
+    for _, pts, col in items:
+        dr.polygon(pts, fill=col)
+    return img.resize(size, Image.LANCZOS)
+
+if __name__ == '__main__':
+    out = sys.argv[1] if len(sys.argv) > 1 else 'frames'
+    os.makedirs(out, exist_ok=True)
+    angles = list(range(0, 360, 10))
+    for a in angles:
+        render(a).save(os.path.join(out, f'vitara_{a:03d}.png'), optimize=True)
+    if '--sheet' in sys.argv:
+        cols, tw, th = 6, 300, 240
+        sheet = Image.new('RGB', (cols * tw, math.ceil(len(angles) / cols) * th), (17, 18, 20))
+        for i, a in enumerate(angles):
+            im = Image.open(os.path.join(out, f'vitara_{a:03d}.png')).resize((tw, th), Image.LANCZOS)
+            sheet.paste(im, ((i % cols) * tw, (i // cols) * th), im)
+        sheet.save(os.path.join(out, 'sheet.png'))
