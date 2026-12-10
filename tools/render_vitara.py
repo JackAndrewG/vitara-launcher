@@ -158,18 +158,18 @@ def a_pillar_z(y):  # borde delantero de la puerta, paralelo al parabrisas
 for sd in (-1, 1):
     # vidrio de la puerta (con la esquina delantera inclinada)
     door = [(yb_w, -0.47), (yb_w, a_pillar_z(yb_w)), (yt_w, a_pillar_z(yt_w)), (yt_w, -0.47)]
-    quad([side_pt(sd, y, z) for y, z in door], GLASS, False, out=(sd, 0.1, 0), bias=0.2)
+    quad([side_pt(sd, y, z) for y, z in door], GLASS, False, out=(sd, 0.1, 0), bias=0.6)
     # ventana trasera lateral (cuarto)
     quarter = [(yb_w, gz_r + 0.20), (yb_w, -0.63), (yt_w, -0.63), (yt_w, gz_r + 0.24)]
-    quad([side_pt(sd, y, z) for y, z in quarter], GLASS, False, out=(sd, 0.1, 0), bias=0.2)
+    quad([side_pt(sd, y, z) for y, z in quarter], GLASS, False, out=(sd, 0.1, 0), bias=0.6)
     # reflejo suave en la puerta
     refl = [(yb_w + 0.04, -0.20), (yb_w + 0.04, -0.08), (yt_w - 0.04, 0.02), (yt_w - 0.04, -0.10)]
-    quad([side_pt(sd * 1.0005, y, z) for y, z in refl], (52, 60, 72), False, out=(sd, 0.1, 0), bias=0.25)
+    quad([side_pt(sd * 1.0005, y, z) for y, z in refl], (52, 60, 72), False, out=(sd, 0.1, 0), bias=0.65)
 # parabrisas
 def ws(f, x):
     return (x, 1.02 + 0.56 * f + 0.004, gz_f_bot - (gz_f_bot - gz_f_top) * f + 0.004)
 hw = lambda f: W - 0.02 - 0.06 * f - 0.08
-quad([ws(0.07, -hw(0.07)), ws(0.07, hw(0.07)), ws(0.93, hw(0.93)), ws(0.93, -hw(0.93))], GLASS, False, out=(0, 0.7, 0.7), bias=0.2)
+quad([ws(0.07, -hw(0.07)), ws(0.07, hw(0.07)), ws(0.93, hw(0.93)), ws(0.93, -hw(0.93))], GLASS, False, out=(0, 0.7, 0.7), bias=0.6)
 # vidrio trasero (en el portón)
 zb = gz_r - 0.006
 quad([(-W + 0.14, 1.12, zb), (W - 0.14, 1.12, zb), (W - 0.14, 1.50, zb + 0.03), (-W + 0.14, 1.50, zb + 0.03)], GLASS, False, out=(0, 0, -1), bias=0.3)
