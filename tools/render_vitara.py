@@ -220,12 +220,12 @@ def render(yaw_deg, size=(600, 480), ss=3, pitch=11, dist=7.2, fov=28, target_y=
     render.marks = marks
     return img.resize(size, Image.LANCZOS)
 
-def export_assets(out, step=5):
-    """Cuadros WebP + meta.json para app/src/main/assets/car."""
+def export_assets(out, step=5, angles=(350, 355, 0, 5, 10)):
+    """Cuadros WebP + meta.json para app/src/main/assets/car (solo las vistas traseras que usa la app)."""
     import json
     os.makedirs(out, exist_ok=True)
     meta = {'step': step, 'w': 600, 'h': 480, 'frames': {}}
-    for a in range(0, 360, step):
+    for a in angles:
         im = render(a)
         im.save(os.path.join(out, f'v{a:03d}.webp'), 'WEBP', lossless=True, quality=100, method=6)
         alpha = im.getchannel('A').point(lambda v: 255 if v > 200 else 0)

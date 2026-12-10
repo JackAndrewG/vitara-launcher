@@ -15,7 +15,6 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.AttributeSet;
 import android.util.LruCache;
-import android.view.MotionEvent;
 import android.view.View;
 
 import org.json.JSONArray;
@@ -34,7 +33,6 @@ import java.util.Random;
  *    el costado y parpadea la direccional de ese lado.
  *  - Velocidad > 0: la carretera avanza y aparecen estelas de viento. Detenido: luces de freno.
  *  - Música sonando: notas musicales que salen del carro.
- *  - Modo 360 (setInteractive): se gira arrastrando el dedo.
  */
 public class CarView extends View {
     public static final float BASE_ANGLE = 0f;
@@ -64,14 +62,12 @@ public class CarView extends View {
     private final List<Note> notes = new ArrayList<>();
 
     private float speedKmh = -1f;
-    private boolean playing, interactive;
+    private boolean playing;
     private int turn;
     private float angle = BASE_ANGLE, target = BASE_ANGLE;
     private float roadPhase, bounce;
     private long lastFrame, lastNote;
-    private boolean running, dragging;
-    private float lastTouchX;
-    private Runnable angleListener;
+    private boolean running;
 
     public CarView(Context c) { this(c, null); }
 
@@ -95,17 +91,8 @@ public class CarView extends View {
     /** -1 izquierda, 0 recto, 1 derecha. Gira el carro para que se vea el costado. */
     public void setTurn(int t) {
         turn = t;
-        if (!interactive) target = BASE_ANGLE + (t > 0 ? -TURN_ANGLE : t < 0 ? TURN_ANGLE : 0);
+        target = BASE_ANGLE + (t > 0 ? -TURN_ANGLE : t < 0 ? TURN_ANGLE : 0);
     }
-
-    /** Vista 360: el dedo gira el carro. */
-    public void setInteractive(boolean on) { interactive = on; }
-
-    public void rotateTo(float deg) { target = deg; invalidate(); }
-
-    public float getAngle() { return norm(angle); }
-
-    public void setOnAngleChanged(Runnable r) { angleListener = r; }
 
     // ---------------------------------------------------------------- cuadros
 
@@ -181,36 +168,6 @@ public class CarView extends View {
     private static float norm(float a) { a %= 360f; return a < 0 ? a + 360f : a; }
     private static float diff(float from, float to) { return ((to - from) % 360f + 540f) % 360f - 180f; }
 
-    // ---------------------------------------------------------------- toque (modo 360)
-
-    @Override
-    public boolean onTouchEvent(MotionEvent e) {
-        if (!interactive) return super.onTouchEvent(e);
-        switch (e.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                dragging = true;
-                lastTouchX = e.getX();
-                getParent().requestDisallowInterceptTouchEvent(true);
-                return true;
-            case MotionEvent.ACTION_MOVE: {
-                float dx = e.getX() - lastTouchX;
-                lastTouchX = e.getX();
-                angle = norm(angle - dx * 0.45f);
-                target = angle;
-                invalidate();
-                if (angleListener != null) angleListener.run();
-                return true;
-            }
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
-                dragging = false;
-                target = frameFor(angle);
-                invalidate();
-                return true;
-        }
-        return true;
-    }
-
     // ---------------------------------------------------------------- dibujo
 
     @Override
@@ -233,15 +190,12 @@ public class CarView extends View {
         float dt = lastFrame == 0 ? 0.016f : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         float v = Math.max(0f, speedKmh);
-        boolean moving = v >= 3f && !interactive;
+        boolean moving = v >= 3f;
         float vw = getWidth(), vh = getHeight();
 
         // giro suave hacia el ángulo deseado
         float d = diff(angle, target);
-        if (!dragging && Math.abs(d) > 0.05f) {
-            angle = norm(angle + d * Math.min(1f, dt * (interactive ? 6f : 2.2f)));
-            if (angleListener != null) angleListener.run();
-        }
+        if (Math.abs(d) > 0.05f) angle = norm(angle + d * Math.min(1f, dt * 2.2f));
         int k = frameFor(angle);
         Frame f = meta.get(k);
         Frame ref = meta.get(frameFor(BASE_ANGLE));
@@ -251,8 +205,7 @@ public class CarView extends View {
         // escala: la altura del carro llena ~80 % de la vista; en 360 también cabe de costado
         float refH = ref == null ? 280f : ref.bbox[3] - ref.bbox[1];
         float refBottom = ref == null ? 436f : ref.bbox[3];
-        float s = vh * (interactive ? 0.80f : 0.74f) / refH;
-        if (interactive) s = Math.min(s, vw * 0.98f / frameW);
+        float s = vh * 0.74f / refH;
         float ox = vw / 2f - frameW / 2f * s;
         float oy = vh * 0.96f - refBottom * s;
         if (moving) {
@@ -264,26 +217,13 @@ public class CarView extends View {
         float cx0 = f == null ? vw * 0.3f : ox + f.bbox[0] * s, cx1 = f == null ? vw * 0.7f : ox + f.bbox[2] * s;
         float cy0 = f == null ? vh * 0.2f : oy + f.bbox[1] * s, cy1 = f == null ? vh * 0.9f : oy + f.bbox[3] * s;
 
-        if (!interactive) {
-            // carretera con trazos que avanzan hacia la cámara
-            roadPhase = (roadPhase + dt * (moving ? 30f + v * 2f : 0f)) % 40f;
-            road.setStrokeWidth(Math.max(2f, vh / 150f));
-            road.setPathEffect(new DashPathEffect(new float[]{22f, 18f}, -roadPhase));
-            float top = vh * 0.02f, mid = vw / 2f;
-            c.drawLine(mid - vw * 0.36f, vh, mid - vw * 0.07f, top, road);
-            c.drawLine(mid + vw * 0.36f, vh, mid + vw * 0.07f, top, road);
-        } else {
-            // base giratoria
-            fill.setShader(null);
-            fill.setColor(0xFF17181A);
-            float bw = Math.min(vw * 0.46f, (cx1 - cx0) * 0.7f + vw * 0.12f);
-            r.set(vw / 2f - bw, cy1 - vh * 0.09f, vw / 2f + bw, cy1 + vh * 0.04f);
-            c.drawOval(r, fill);
-            line.setColor(0xFF2C2E31);
-            line.setStrokeWidth(2f);
-            r.inset(-vw * 0.04f, -vh * 0.015f);
-            c.drawOval(r, line);
-        }
+        // carretera con trazos que avanzan hacia la cámara
+        roadPhase = (roadPhase + dt * (moving ? 30f + v * 2f : 0f)) % 40f;
+        road.setStrokeWidth(Math.max(2f, vh / 150f));
+        road.setPathEffect(new DashPathEffect(new float[]{22f, 18f}, -roadPhase));
+        float top = vh * 0.02f, mid = vw / 2f;
+        c.drawLine(mid - vw * 0.36f, vh, mid - vw * 0.07f, top, road);
+        c.drawLine(mid + vw * 0.36f, vh, mid + vw * 0.07f, top, road);
 
         // estelas de viento a los lados del carro
         if (moving && streaks.size() < 4 + (int) (v / 12f) && rnd.nextFloat() < 0.25f) {
@@ -316,7 +256,7 @@ public class CarView extends View {
         }
 
         // luces: freno cuando está detenido, direccional antes de un giro
-        if (f != null && !interactive) {
+        if (f != null) {
             boolean brake = speedKmh >= 0 && !moving;
             boolean blink = turn != 0 && (now / 400) % 2 == 0;
             for (Light l : f.lights) {
@@ -337,7 +277,7 @@ public class CarView extends View {
         }
 
         // notas musicales
-        if (playing && !interactive && now - lastNote > 650) {
+        if (playing && now - lastNote > 650) {
             lastNote = now;
             Note n = new Note();
             boolean left = rnd.nextBoolean();
@@ -360,7 +300,7 @@ public class CarView extends View {
             c.drawText(n.ch, n.x, n.y, note);
         }
 
-        boolean busy = moving || playing || turn != 0 || dragging || !streaks.isEmpty() || !notes.isEmpty()
+        boolean busy = moving || playing || turn != 0 || !streaks.isEmpty() || !notes.isEmpty()
                 || Math.abs(diff(angle, target)) > 0.05f;
         if (running) {
             if (busy) postInvalidateOnAnimation();

@@ -59,12 +59,9 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
 
-    private View pager, pageCar, pageHome, pageApps;
-    /** -1 = vista 360 del carro, 0 = inicio, 1 = todas las apps. */
+    private View pager, pageHome, pageApps;
+    /** 0 = inicio, 1 = todas las apps. */
     private int page;
-    private boolean touchOnCar;
-    private CarView car360;
-    private TextView carAngle;
     private View content;
     private float downX, downY;
     private boolean swiping;
@@ -109,11 +106,7 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
         sessions = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
 
         pager = findViewById(R.id.pager);
-        pageCar = findViewById(R.id.pageCar);
         pageHome = findViewById(R.id.pageHome);
-        car360 = findViewById(R.id.car360);
-        carAngle = findViewById(R.id.carAngle);
-        setupCar360();
         pageApps = findViewById(R.id.pageApps);
         speed = findViewById(R.id.speed);
         // Menú oculto de depuración: mantener presionada la velocidad.
@@ -278,23 +271,20 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
                 downX = ev.getRawX();
                 downY = ev.getRawY();
                 swiping = false;
-                // En la vista 360 el dedo sobre el carro lo gira; para volver se desliza fuera de él.
-                touchOnCar = page == -1 && inside(car360, ev.getRawX(), ev.getRawY(), scale);
                 break;
             case MotionEvent.ACTION_MOVE: {
                 float dx = (ev.getRawX() - downX) / scale, dy = (ev.getRawY() - downY) / scale;
-                if (!swiping && !touchOnCar && Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
+                if (!swiping && Math.abs(dx) > slop * 2 && Math.abs(dx) > Math.abs(dy) * 1.3f) {
                     swiping = true;
                     MotionEvent cancel = MotionEvent.obtain(ev);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
                     super.dispatchTouchEvent(cancel);
                     cancel.recycle();
-                    pageCar.animate().cancel();
                     pageHome.animate().cancel();
                     pageApps.animate().cancel();
                 }
                 if (swiping) {
-                    placePages(Math.max(-w, Math.min(w, -page * w + dx)));
+                    placePages(Math.max(-w, Math.min(0, -page * w + dx)));
                     return true;
                 }
                 break;
@@ -306,7 +296,7 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
                     float dx = (ev.getRawX() - downX) / scale;
                     int to = page;
                     if (dx < -w * 0.2f) to = Math.min(1, page + 1);
-                    else if (dx > w * 0.2f) to = Math.max(-1, page - 1);
+                    else if (dx > w * 0.2f) to = Math.max(0, page - 1);
                     showPage(to);
                     return true;
                 }
@@ -325,7 +315,6 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
     /** Coloca las tres páginas; offset = desplazamiento de la página de inicio. */
     private void placePages(float offset) {
         float w = pager.getWidth();
-        pageCar.setTranslationX(offset - w);
         pageHome.setTranslationX(offset);
         pageApps.setTranslationX(offset + w);
     }
@@ -333,38 +322,9 @@ public class MainActivity extends Activity implements CarState.Listener, Locatio
     private void showPage(int p) {
         page = p;
         float w = pager.getWidth(), off = -p * w;
-        pageCar.animate().translationX(off - w).setDuration(220).start();
         pageHome.animate().translationX(off).setDuration(220).start();
         pageApps.animate().translationX(off + w).setDuration(220).start();
         if (p == 1) grid.setSelection(0);
-        if (p == -1) car360.rotateTo(CarView.BASE_ANGLE);
-    }
-
-    private static boolean inside(View v, float rawX, float rawY, float scale) {
-        int[] o = new int[2];
-        v.getLocationOnScreen(o);
-        return rawX >= o[0] && rawX <= o[0] + v.getWidth() * scale && rawY >= o[1] && rawY <= o[1] + v.getHeight() * scale;
-    }
-
-    // ---------------------------------------------------------------- vista 360
-
-    private void setupCar360() {
-        car360.setInteractive(true);
-        int[] ids = {R.id.viewFront, R.id.viewSide, R.id.viewRear, R.id.viewQuarter};
-        float[] angles = {180f, 90f, 0f, 40f};
-        for (int i = 0; i < ids.length; i++) {
-            float a = angles[i];
-            findViewById(ids[i]).setOnClickListener(v -> { clickSound(0f); car360.rotateTo(a); });
-        }
-        car360.setOnAngleChanged(() -> {
-            float a = car360.getAngle();
-            carAngle.setText(Math.round(a / 5f) * 5 % 360 + "°");
-            for (int i = 0; i < ids.length; i++) {
-                float d = Math.abs(((a - angles[i]) % 360 + 540) % 360 - 180);
-                findViewById(ids[i]).setSelected(d < 3f);
-                ((TextView) findViewById(ids[i])).setTextColor(d < 3f ? 0xFF121314 : 0xFFC8C8C8);
-            }
-        });
     }
 
     // ---------------------------------------------------------------- velocidad (GPS)

@@ -20,66 +20,6 @@
             android:layout_weight="1"
             android:clipChildren="true">
 
-            <!-- ===== Página 0: Vista 360 del carro (a la izquierda del inicio) ===== -->
-            <FrameLayout
-                android:id="@+id/pageCar"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="#0E0E0F">
-
-                <com.vitara.launcher.CarView
-                    android:id="@+id/car360"
-                    android:layout_width="match_parent"
-                    android:layout_height="460dp"
-                    android:layout_marginTop="40dp"
-                    android:contentDescription="Vitara en 360 grados" />
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="32dp"
-                    android:layout_marginTop="24dp"
-                    android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:fontFamily="@font/rajdhani_bold" android:includeFontPadding="false" android:text="Vitara 3 puertas" android:textColor="#F2F2F2" android:textSize="32dp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Desliza sobre el carro para girarlo" android:textColor="#9A9A9A" android:textSize="14dp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/carAngle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="end|top"
-                    android:layout_marginTop="28dp"
-                    android:layout_marginEnd="32dp"
-                    android:fontFamily="@font/rajdhani_bold"
-                    android:text="0°"
-                    android:textColor="#9A9A9A"
-                    android:textSize="24dp" />
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:layout_marginBottom="30dp"
-                    android:orientation="horizontal">
-                    <TextView android:id="@+id/viewFront" style="@style/Pill" android:text="Frente" />
-                    <TextView android:id="@+id/viewSide" style="@style/Pill" android:text="Lado" />
-                    <TextView android:id="@+id/viewRear" style="@style/Pill" android:text="Atrás" />
-                    <TextView android:id="@+id/viewQuarter" style="@style/Pill" android:text="Tres cuartos" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:layout_marginBottom="10dp"
-                    android:orientation="horizontal">
-                    <View android:layout_width="24dp" android:layout_height="8dp" android:background="@drawable/dot_on" />
-                    <View android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:background="@drawable/dot_off" />
-                    <View android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:background="@drawable/dot_off" />
-                </LinearLayout>
-            </FrameLayout>
-
             <!-- ===== Página 1: Inicio ===== -->
             <FrameLayout
                 android:id="@+id/pageHome"
@@ -309,8 +249,7 @@
                     android:layout_gravity="bottom|center_horizontal"
                     android:layout_marginBottom="10dp"
                     android:orientation="horizontal">
-                    <View android:layout_width="8dp" android:layout_height="8dp" android:background="@drawable/dot_off" />
-                    <View android:layout_width="24dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:background="@drawable/dot_on" />
+                    <View android:layout_width="24dp" android:layout_height="8dp" android:background="@drawable/dot_on" />
                     <View android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:background="@drawable/dot_off" />
                 </LinearLayout>
             </FrameLayout>
@@ -349,7 +288,6 @@
                     android:gravity="center"
                     android:orientation="horizontal">
                     <View android:layout_width="8dp" android:layout_height="8dp" android:background="@drawable/dot_off" />
-                    <View android:layout_width="8dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:background="@drawable/dot_off" />
                     <View android:layout_width="24dp" android:layout_height="8dp" android:layout_marginStart="8dp" android:background="@drawable/dot_on" />
                 </LinearLayout>
             </LinearLayout>

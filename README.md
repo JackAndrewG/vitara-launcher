@@ -7,7 +7,6 @@ Launcher (pantalla de inicio) para radios Android de carro, hecho para un **Suzu
 ## Qué hace
 
 - **Vitara en 3D:** visto desde atrás. Antes de un giro del GPS rota 10° para mostrar un poco el costado y parpadea la direccional de ese lado. La carretera avanza con la velocidad, salen estelas de viento, notas musicales cuando hay música y se encienden las luces de freno cuando está detenido.
-- **Vista 360:** desliza hacia la derecha desde el inicio para ver el carro completo y girarlo con el dedo, o con los botones Frente, Lado, Atrás y Tres cuartos.
 - **Franja de música** abajo, con los botones (⏮ ⏯ ⏭) a la izquierda, del lado del conductor: título, artista, barras de audio y progreso. Cada botón tiene su animación y su clic.
   - **Bluetooth** y cualquier app con sesión multimedia (Spotify, YouTube Music…).
   - **Música local** del radio: canción, estado y progreso reales, y control completo.
@@ -16,7 +15,7 @@ Launcher (pantalla de inicio) para radios Android de carro, hecho para un **Suzu
 - **Ruta alrededor del carro** (OsmAnd, Google Maps, Waze…): la maniobra arriba a la derecha, el tiempo restante a la izquierda y la distancia total a la derecha. Solo aparece con una ruta activa, y el acceso de Mapas muestra un punto verde.
 - **Barra lateral** a la derecha: Radio, Música, Teléfono, Mapas, CarPlay y todas las apps. Mantén presionado un botón para elegir qué app abre.
 - **Página de apps** deslizando hacia la izquierda.
-- **Modelo 3D propio:** `tools/render_vitara.py` arma el Vitara low-poly por código y genera las 72 vistas (una cada 5°) que usa la app: `python3 tools/render_vitara.py app/src/main/assets/car --assets` (requiere Pillow).
+- **Modelo 3D propio:** `tools/render_vitara.py` arma el Vitara low-poly por código y genera las vistas traseras (350° a 10°) que usa la app: `python3 tools/render_vitara.py app/src/main/assets/car --assets` (requiere Pillow).
 - **Pantalla completa**: la barra del sistema solo aparece con el gesto.
 - **Se recupera al despertar** el radio después de apagar el carro (GPS, avisos y música).
 
